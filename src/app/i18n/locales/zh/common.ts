@@ -58,6 +58,18 @@ const common: Translation<typeof en> = {
   startupFailed: '无法连接到服务器。请确认服务器正在运行，然后重试。',
   retryStartup: '重试启动',
   changeBackendUrl: '更改服务器地址',
+
+  errorTimeout: '请求超时',
+  errorNetwork: '网络错误',
+  errorRequestFailed: '请求失败（{{status}}）',
+  errorInvalidResponse: '服务器返回了意外的响应（{{source}}）',
+  errorCleartextBlocked: '已阻止未加密的 http:// 请求',
+  errorBackendChanged: '请求发送前服务器已更改',
+  errorLoginFailed: '登录失败',
+  errorPasskeyLoginFailed: '通行密钥登录失败',
+  errorPasskeyFailed: '通行密钥验证失败。',
+  errorPasskeyInvalidOptions: '服务器发送的通行密钥请求无效。',
+  errorPasskeyInvalidResponse: '通行密钥响应不完整（{{field}}）。',
 };
 
 export default common;

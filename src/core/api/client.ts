@@ -9,6 +9,7 @@ import axios, {
   AxiosRequestConfig,
   InternalAxiosRequestConfig,
 } from 'axios';
+import { i18n } from '../../app/i18n';
 import { API_TIMEOUT_MS } from '../utils/env';
 import { parseApiError, AppError, shouldRetry } from './errors';
 import { unwrap } from './unwrap';
@@ -61,6 +62,19 @@ function delay(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+/** Axios's own messages are English, so the common failures are named here. */
+function getTransportMessage(error: AxiosError): string {
+  switch (error.code) {
+    case AxiosError.ECONNABORTED:
+    case AxiosError.ETIMEDOUT:
+      return i18n.t('errorTimeout');
+    case AxiosError.ERR_NETWORK:
+      return i18n.t('errorNetwork');
+    default:
+      return error.message || i18n.t('errorNetwork');
+  }
+}
+
 function isRetryableMethod(method: string | undefined): boolean {
   if (typeof method !== 'string') return false;
   const normalizedMethod = method.trim().toUpperCase();
@@ -107,7 +121,7 @@ api.interceptors.response.use(
       const fallbackError = parseApiError(
         error.response?.status ?? 0,
         error.response?.data,
-        error.message || 'Network error',
+        getTransportMessage(error),
         getRetryAfterHeader(error.response)
       );
       if (fallbackError.code === 'UNAUTHENTICATED') onUnauthorized?.();
@@ -119,15 +133,11 @@ api.interceptors.response.use(
 
     const httpStatus = error.response?.status ?? 0;
     const body = error.response?.data;
-    const networkMessage =
-      error.code === 'ECONNABORTED'
-        ? 'Request timeout'
-        : error.message || 'Network error';
 
     const appError = parseApiError(
       httpStatus,
       body,
-      error.response ? undefined : networkMessage,
+      error.response ? undefined : getTransportMessage(error),
       getRetryAfterHeader(error.response)
     );
 
@@ -210,7 +220,7 @@ async function sendWrite<T>(
       if (baseUrl !== getRuntimeApiBaseUrl()) {
         const appError: AppError = {
           code: 'UNKNOWN',
-          message: 'Backend changed before the request was sent',
+          message: i18n.t('errorBackendChanged'),
         };
         throw appError;
       }

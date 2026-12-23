@@ -2,6 +2,8 @@
  * Normalized client error model per 04-error-handling.md.
  */
 
+import { i18n } from '../../app/i18n';
+
 export type AppErrorCode =
   | 'UNAUTHENTICATED'
   | 'FORBIDDEN'
@@ -107,7 +109,7 @@ export function parseApiError(
       ? b.statusCode
       : httpStatus;
   const code = mapStatusToCode(effectiveStatus);
-  const message = getMessage(b, `Request failed (${effectiveStatus})`);
+  const message = getMessage(b, i18n.t('errorRequestFailed', { status: effectiveStatus }));
 
   return {
     code,

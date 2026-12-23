@@ -8,6 +8,7 @@
  */
 
 import { z } from 'zod';
+import { i18n } from '../../../app/i18n';
 import type { AppError } from '../errors';
 
 /**
@@ -271,7 +272,7 @@ export function parseWithSchema<T>(
   if (options.mode === 'throw' || isWrongKind) {
     const appError: AppError = {
       code: options.errorCode ?? 'SERVER',
-      message: options.message ?? `Invalid response from ${source}`,
+      message: options.message ?? i18n.t('errorInvalidResponse', { source }),
       raw: data,
       recoverable: false,
     };

@@ -56,6 +56,19 @@ const common = {
   startupFailed: 'Could not connect to the server. Check that it is running, then retry.',
   retryStartup: 'Retry startup',
   changeBackendUrl: 'Change backend URL',
+
+  // Errors created by the app itself (src/core); the backend's messages are shown as sent.
+  errorTimeout: 'Request timeout',
+  errorNetwork: 'Network error',
+  errorRequestFailed: 'Request failed ({{status}})',
+  errorInvalidResponse: 'Unexpected response from the server ({{source}})',
+  errorCleartextBlocked: 'Blocked an unencrypted http:// request',
+  errorBackendChanged: 'The server was changed before the request was sent',
+  errorLoginFailed: 'Login failed',
+  errorPasskeyLoginFailed: 'Passkey login failed',
+  errorPasskeyFailed: 'Passkey authentication failed.',
+  errorPasskeyInvalidOptions: 'The server sent an invalid passkey request.',
+  errorPasskeyInvalidResponse: 'The passkey response is incomplete ({{field}}).',
 };
 
 export default common;

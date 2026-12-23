@@ -1,3 +1,4 @@
+import { i18n } from '../../app/i18n';
 import { API_BASE_URL, isBlockedCleartextUrl } from '../utils/env';
 
 let runtimeApiBaseUrl = API_BASE_URL;
@@ -35,6 +36,6 @@ export function assertOutboundUrlAllowed(
   backendUrl?: string
 ): void {
   if (!isOutboundUrlAllowed(url, backendUrl)) {
-    throw new Error('Blocked an unencrypted http:// request');
+    throw new Error(i18n.t('errorCleartextBlocked'));
   }
 }

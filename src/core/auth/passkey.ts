@@ -3,6 +3,8 @@
  * This keeps login flow end-to-end where passkey APIs are present.
  */
 
+import { i18n } from '../../app/i18n';
+
 const BASE64_CHARS =
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const TRAILING_BASE64_PADDING_PATTERN = new RegExp('=+$', 'g');
@@ -120,7 +122,7 @@ function bufferToBase64UrlOrThrow(value: unknown, fieldName: string): string {
   if (bytes == null) {
     throw new PasskeyClientError(
       'PASSKEY_INVALID_OPTIONS',
-      `Passkey response missing ${fieldName}`
+      i18n.t('errorPasskeyInvalidResponse', { field: fieldName })
     );
   }
   return toBase64Url(bytes);
@@ -138,7 +140,7 @@ function normalizePublicKeyOptions(options: UnknownRecord): UnknownRecord {
   if (typeof rawPublicKey.challenge !== 'string') {
     throw new PasskeyClientError(
       'PASSKEY_INVALID_OPTIONS',
-      'Passkey challenge is missing from options.'
+      i18n.t('errorPasskeyInvalidOptions')
     );
   }
 
@@ -174,7 +176,7 @@ export async function createPasskeyAssertion(
   if (getCredential == null) {
     throw new PasskeyClientError(
       'PASSKEY_NOT_SUPPORTED',
-      'Passkey is not supported in this app/runtime.'
+      i18n.t('auth:passkeyNotSupported')
     );
   }
 
@@ -182,7 +184,7 @@ export async function createPasskeyAssertion(
     const publicKey = normalizePublicKeyOptions(options);
     const credential = (await getCredential({ publicKey })) as UnknownRecord | null;
     if (credential == null) {
-      throw new PasskeyClientError('PASSKEY_CANCELLED', 'Passkey request was cancelled.');
+      throw new PasskeyClientError('PASSKEY_CANCELLED', i18n.t('auth:passkeyCancelled'));
     }
 
     const response = (credential.response ?? {}) as UnknownRecord;
@@ -221,11 +223,11 @@ export async function createPasskeyAssertion(
     if (isPasskeyClientError(error)) throw error;
     const name = (error as { name?: string })?.name;
     if (name === 'NotAllowedError' || name === 'AbortError') {
-      throw new PasskeyClientError('PASSKEY_CANCELLED', 'Passkey request was cancelled.');
+      throw new PasskeyClientError('PASSKEY_CANCELLED', i18n.t('auth:passkeyCancelled'));
     }
     throw new PasskeyClientError(
       'PASSKEY_RUNTIME',
-      (error as { message?: string })?.message ?? 'Passkey authentication failed.'
+      (error as { message?: string })?.message ?? i18n.t('errorPasskeyFailed')
     );
   }
 }

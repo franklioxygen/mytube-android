@@ -60,6 +60,20 @@ const common: Translation<typeof en> = {
     'No se pudo conectar con el servidor. Comprueba que esté en marcha y reintenta.',
   retryStartup: 'Reintentar inicio',
   changeBackendUrl: 'Cambiar URL del servidor',
+
+  errorTimeout: 'Se agotó el tiempo de espera de la solicitud',
+  errorNetwork: 'Error de red',
+  errorRequestFailed: 'La solicitud falló ({{status}})',
+  errorInvalidResponse: 'Respuesta inesperada del servidor ({{source}})',
+  errorCleartextBlocked: 'Se bloqueó una solicitud http:// sin cifrar',
+  errorBackendChanged: 'Se cambió de servidor antes de enviar la solicitud',
+  errorLoginFailed: 'No se pudo iniciar sesión',
+  errorPasskeyLoginFailed: 'No se pudo iniciar sesión con la clave de acceso',
+  errorPasskeyFailed: 'Falló la autenticación con clave de acceso.',
+  errorPasskeyInvalidOptions:
+    'El servidor envió una solicitud de clave de acceso no válida.',
+  errorPasskeyInvalidResponse:
+    'La respuesta de la clave de acceso está incompleta ({{field}}).',
 };
 
 export default common;

@@ -1,5 +1,6 @@
 import { AxiosError } from 'axios';
 import type { InternalAxiosRequestConfig } from 'axios';
+import { i18n } from '../../../src/app/i18n';
 import {
   __isRetryableMethodForTests,
   __shouldTriggerReauthForTests,
@@ -79,6 +80,47 @@ describe('apiGet options', () => {
 
     expect(adapter).toHaveBeenCalledTimes(1);
     expect(adapter.mock.calls[0][0].timeout).toBe(8000);
+  });
+});
+
+describe('error messages', () => {
+  const originalAdapter = api.defaults.adapter;
+
+  beforeEach(() => i18n.changeLanguage('es'));
+  afterEach(async () => {
+    api.defaults.adapter = originalAdapter;
+    await i18n.changeLanguage('en');
+  });
+
+  test.each([
+    ['Network Error', AxiosError.ERR_NETWORK, 'Error de red'],
+    [
+      'timeout of 15000ms exceeded',
+      AxiosError.ECONNABORTED,
+      'Se agotó el tiempo de espera de la solicitud',
+    ],
+  ])('%s is reported in the app language', async (raw, code, message) => {
+    api.defaults.adapter = async config => {
+      throw new AxiosError(raw, code, config);
+    };
+    await expect(apiGet('/settings', { noRetry: true })).rejects.toMatchObject({
+      code: 'NETWORK',
+      message,
+    });
+  });
+
+  test.each([
+    [{ error: 'Disk full' }, 'Disk full'],
+    [undefined, 'La solicitud falló (500)'],
+  ])('a response body of %p gives "%s"', async (data, message) => {
+    api.defaults.adapter = async config => {
+      const response = { status: 500, statusText: '', data, headers: {}, config };
+      throw new AxiosError('raw', AxiosError.ERR_BAD_RESPONSE, config, null, response);
+    };
+    await expect(apiGet('/settings', { noRetry: true })).rejects.toMatchObject({
+      code: 'SERVER',
+      message,
+    });
   });
 });
 

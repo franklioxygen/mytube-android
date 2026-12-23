@@ -12,6 +12,7 @@ import React, {
   useState,
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { i18n } from '../../app/i18n';
 import { setUnauthorizedHandler } from '../api/client';
 import {
   verifyAdminPassword,
@@ -24,7 +25,7 @@ import {
   waitForCookieCleanup,
 } from './nativeCookies';
 import { getStoredRole, setStoredRole } from './roleStorage';
-import { resolveStartupRole, runStartupProbe } from './startupProbe';
+import { runStartupProbe } from './startupProbe';
 import type { StartupProbeResult } from './startupProbe';
 import type { Role } from '../utils/roleGate';
 import type {
@@ -184,7 +185,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(
     async (
       request: () => Promise<LoginResponse>,
-      defaultFailureMessage: string
+      failureKey: 'errorLoginFailed' | 'errorPasskeyLoginFailed'
     ): Promise<boolean> => {
       const fail = (error: AppError) => {
         setState(s => ({
@@ -204,7 +205,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const body = res as { waitTime?: number; message?: string; statusCode?: number };
           return fail({
             code: loginFailureErrorCode(body),
-            message: body.message ?? defaultFailureMessage,
+            message: body.message ?? i18n.t(failureKey),
             waitTimeMs: body.waitTime,
           });
         }
@@ -225,12 +226,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loginAsAdmin = useCallback(
-    (password: string) => login(() => verifyAdminPassword(password), 'Login failed'),
+    (password: string) => login(() => verifyAdminPassword(password), 'errorLoginFailed'),
     [login]
   );
 
   const loginAsVisitor = useCallback(
-    (password: string) => login(() => verifyVisitorPassword(password), 'Login failed'),
+    (password: string) => login(() => verifyVisitorPassword(password), 'errorLoginFailed'),
     [login]
   );
 
@@ -268,7 +269,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             credentialResponse as Record<string, unknown>,
             challenge
           ),
-        'Passkey login failed'
+        'errorPasskeyLoginFailed'
       ),
     [login]
   );
@@ -293,13 +294,4 @@ export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
-}
-
-// Test-only helper.
-export function __resolveStartupRoleForTests(
-  loginRequired: boolean,
-  hasValidSession: boolean,
-  probeRole: Role
-): Role {
-  return resolveStartupRole(loginRequired, hasValidSession, probeRole);
 }

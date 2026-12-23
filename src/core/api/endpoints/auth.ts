@@ -2,6 +2,7 @@
  * Auth and session endpoints per 02-auth-session.md.
  */
 
+import { i18n } from '../../../app/i18n';
 import { apiGet, apiPost } from '../client';
 import type { ApiGetOptions, AppError } from '../client';
 import {
@@ -52,7 +53,7 @@ export async function probeSettings(options?: ApiGetOptions): Promise<object> {
   if (raw == null || typeof raw !== 'object') {
     const appError: AppError = {
       code: 'SERVER',
-      message: 'Invalid response from probeSettings',
+      message: i18n.t('errorInvalidResponse', { source: 'probeSettings' }),
       raw,
       recoverable: false,
     };
