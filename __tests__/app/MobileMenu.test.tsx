@@ -29,6 +29,13 @@ describe('MobileMenu', () => {
     expect(mockNavigation.navigate).toHaveBeenCalledWith('Downloads');
   });
 
+  test('has a labelled close button', () => {
+    render(<MobileMenu visible onClose={onClose} />);
+    fireEvent.press(screen.getByRole('button', { name: 'Close menu' }));
+    expect(onClose).toHaveBeenCalled();
+    expect(mockNavigation.navigate).not.toHaveBeenCalled();
+  });
+
   test('opens the author list as a new history entry from an author page', () => {
     mockRoute = { name: 'Author', params: { authorName: 'Ann' } };
     choose('Authors');

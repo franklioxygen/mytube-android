@@ -21,8 +21,8 @@ import {
   isBlockedCleartextUrl,
   normalizeApiBaseUrl,
 } from '../../../core/utils/env';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
 
-const CYAN = '#00d9ff';
 const TEST_TIMEOUT_MS = 8000;
 
 type TestState = 'idle' | 'testing' | 'ok' | 'fail';
@@ -47,6 +47,8 @@ export function BackendUrlSetupScreen({
   onSave,
 }: BackendUrlSetupScreenProps) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const [inputValue, setInputValue] = useState(suggestedUrl);
   const [touched, setTouched] = useState(false);
@@ -172,7 +174,7 @@ export function BackendUrlSetupScreen({
               value={inputValue}
               onChangeText={handleInputChange}
               placeholder="https://example.com/api"
-              placeholderTextColor="#555"
+              placeholderTextColor={colors.textFaint}
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="url"
@@ -195,7 +197,7 @@ export function BackendUrlSetupScreen({
               testState === 'fail' && styles.testResultFail,
             ]}>
               {testState === 'testing' ? (
-                <ActivityIndicator size="small" color={CYAN} />
+                <ActivityIndicator size="small" color={colors.brandText} />
               ) : (
                 <Text style={[
                   styles.testResultText,
@@ -217,7 +219,7 @@ export function BackendUrlSetupScreen({
               disabled={testState === 'testing'}
             >
               {testState === 'testing' ? (
-                <ActivityIndicator size="small" color={CYAN} />
+                <ActivityIndicator size="small" color={colors.brandText} />
               ) : (
                 <Text style={styles.testButtonText}>{t('bootstrap:test')}</Text>
               )}
@@ -238,159 +240,160 @@ export function BackendUrlSetupScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: '#000',
-  },
-  scroll: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: 24,
-  },
-  scrollTablet: {
-    alignItems: 'center',
-  },
-  inner: {
-    width: '100%',
-  },
-  innerTablet: {
-    maxWidth: 480,
-  },
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: colors.authBackground,
+    },
+    scroll: {
+      flexGrow: 1,
+      justifyContent: 'center',
+      padding: 24,
+    },
+    scrollTablet: {
+      alignItems: 'center',
+    },
+    inner: {
+      width: '100%',
+    },
+    innerTablet: {
+      maxWidth: 480,
+    },
 
-  // Logo
-  logoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 32,
-    gap: 10,
-  },
-  logoImg: {
-    width: 48,
-    height: 48,
-  },
-  appName: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#fff',
-  },
+    // Logo
+    logoRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 32,
+      gap: 10,
+    },
+    logoImg: {
+      width: 48,
+      height: 48,
+    },
+    appName: {
+      fontSize: 32,
+      fontWeight: '700',
+      color: colors.text,
+    },
 
-  // Heading
-  headingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-    gap: 10,
-  },
-  headingIcon: {
-    fontSize: 24,
-  },
-  headingText: {
-    fontSize: 28,
-    fontWeight: '600',
-    color: '#fff',
-  },
+    // Heading
+    headingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 12,
+      gap: 10,
+    },
+    headingIcon: {
+      fontSize: 24,
+    },
+    headingText: {
+      fontSize: 28,
+      fontWeight: '600',
+      color: colors.text,
+    },
 
-  subtitle: {
-    color: '#555',
-    fontSize: 14,
-    textAlign: 'center',
-    marginBottom: 28,
-  },
+    subtitle: {
+      color: colors.textFaint,
+      fontSize: 14,
+      textAlign: 'center',
+      marginBottom: 28,
+    },
 
-  // Input
-  inputWrapper: {
-    borderWidth: 1,
-    borderColor: '#333',
-    borderRadius: 10,
-    backgroundColor: '#0d0d0d',
-    marginBottom: 8,
-  },
-  inputWrapperError: {
-    borderColor: '#f66',
-  },
-  input: {
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    fontSize: 15,
-    color: '#fff',
-  },
-  errorText: {
-    color: '#f66',
-    fontSize: 12,
-    marginBottom: 8,
-  },
+    // Input
+    inputWrapper: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      backgroundColor: colors.authInput,
+      marginBottom: 8,
+    },
+    inputWrapperError: {
+      borderColor: colors.error,
+    },
+    input: {
+      paddingHorizontal: 16,
+      paddingVertical: 16,
+      fontSize: 15,
+      color: colors.text,
+    },
+    errorText: {
+      color: colors.error,
+      fontSize: 12,
+      marginBottom: 8,
+    },
 
-  // Test result
-  testResult: {
-    borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    marginBottom: 12,
-    alignItems: 'center',
-    backgroundColor: '#111',
-  },
-  testResultOk: {
-    backgroundColor: '#0d2a1a',
-  },
-  testResultFail: {
-    backgroundColor: '#2a0d0d',
-  },
-  testResultText: {
-    fontSize: 13,
-    color: '#aaa',
-  },
-  testResultTextOk: {
-    color: '#4caf50',
-  },
-  testResultTextFail: {
-    color: '#f66',
-  },
+    // Test result
+    testResult: {
+      borderRadius: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      marginBottom: 12,
+      alignItems: 'center',
+      backgroundColor: colors.authPanel,
+    },
+    testResultOk: {
+      backgroundColor: colors.successResult,
+    },
+    testResultFail: {
+      backgroundColor: colors.errorResult,
+    },
+    testResultText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    testResultTextOk: {
+      color: colors.success,
+    },
+    testResultTextFail: {
+      color: colors.error,
+    },
 
-  // Button row
-  buttonRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 16,
-  },
+    // Button row
+    buttonRow: {
+      flexDirection: 'row',
+      gap: 12,
+      marginTop: 16,
+    },
 
-  // Test button
-  testButton: {
-    borderWidth: 1.5,
-    borderColor: CYAN,
-    borderRadius: 50,
-    paddingVertical: 18,
-    paddingHorizontal: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 80,
-  },
-  testButtonDisabled: {
-    opacity: 0.4,
-  },
-  testButtonText: {
-    color: CYAN,
-    fontSize: 17,
-    fontWeight: '700',
-  },
+    // Test button
+    testButton: {
+      borderWidth: 1.5,
+      borderColor: colors.brandText,
+      borderRadius: 50,
+      paddingVertical: 18,
+      paddingHorizontal: 28,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minWidth: 80,
+    },
+    testButtonDisabled: {
+      opacity: 0.4,
+    },
+    testButtonText: {
+      color: colors.brandText,
+      fontSize: 17,
+      fontWeight: '700',
+    },
 
-  // Save button
-  saveButton: {
-    flex: 1,
-    backgroundColor: CYAN,
-    borderRadius: 50,
-    paddingVertical: 18,
-    alignItems: 'center',
-  },
-  saveButtonDisabled: {
-    opacity: 0.5,
-  },
-  saveButtonText: {
-    color: '#000',
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-});
+    // Save button
+    saveButton: {
+      flex: 1,
+      backgroundColor: colors.brand,
+      borderRadius: 50,
+      paddingVertical: 18,
+      alignItems: 'center',
+    },
+    saveButtonDisabled: {
+      opacity: 0.5,
+    },
+    saveButtonText: {
+      color: colors.onBrand,
+      fontSize: 17,
+      fontWeight: '700',
+      letterSpacing: 0.3,
+    },
+  });

@@ -3,6 +3,8 @@ const auth = {
   tabAdmin: 'ADMIN',
   tabVisitor: 'VISITOR USER',
   passwordPlaceholder: 'Password *',
+  showPassword: 'Show password',
+  hidePassword: 'Hide password',
   retryIn: 'Retry in {{seconds}}s',
   passwordLoginDisabled: 'Password login is disabled on this server.',
   signInImpossible:

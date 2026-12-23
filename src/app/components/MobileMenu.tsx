@@ -16,6 +16,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import type { MainStackParamList } from '../navigation/RootNavigator';
+import { useThemedStyles, type AppColors } from '../theme';
 
 type MainNavigation = NativeStackNavigationProp<MainStackParamList>;
 
@@ -48,6 +49,7 @@ const MENU_ITEMS = [
 export function MobileMenu({ visible, onClose }: MobileMenuProps) {
   const navigation = useNavigation<MainNavigation>();
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
   const menuWidth = isTablet ? Math.min(Math.max(width * 0.38, 320), 420) : undefined;
@@ -77,7 +79,12 @@ export function MobileMenu({ visible, onClose }: MobileMenuProps) {
         >
           <View style={styles.header}>
             <Text style={styles.title}>{t('menu')}</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.closeButton}
+              accessibilityRole="button"
+              accessibilityLabel={t('shell:closeMenu')}
+            >
               <Text style={styles.closeText}>✕</Text>
             </TouchableOpacity>
           </View>
@@ -96,49 +103,50 @@ export function MobileMenu({ visible, onClose }: MobileMenuProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-start',
-    paddingTop: 56,
-    paddingHorizontal: 24,
-  },
-  menu: {
-    backgroundColor: '#2a2a2a',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  menuTablet: {
-    alignSelf: 'flex-end',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#333',
-  },
-  title: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  closeButton: {
-    padding: 8,
-  },
-  closeText: {
-    color: '#aaa',
-    fontSize: 18,
-  },
-  item: {
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#333',
-  },
-  itemText: {
-    color: '#fff',
-    fontSize: 16,
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    overlay: {
+      flex: 1,
+      backgroundColor: colors.scrim,
+      justifyContent: 'flex-start',
+      paddingTop: 56,
+      paddingHorizontal: 24,
+    },
+    menu: {
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      overflow: 'hidden',
+    },
+    menuTablet: {
+      alignSelf: 'flex-end',
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    title: {
+      color: colors.text,
+      fontSize: 18,
+      fontWeight: '600',
+    },
+    closeButton: {
+      padding: 8,
+    },
+    closeText: {
+      color: colors.textSecondary,
+      fontSize: 18,
+    },
+    item: {
+      padding: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    itemText: {
+      color: colors.text,
+      fontSize: 16,
+    },
+  });

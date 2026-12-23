@@ -6,6 +6,8 @@ const auth: Translation<typeof en> = {
   tabAdmin: 'ADMINISTRADOR',
   tabVisitor: 'VISITANTE',
   passwordPlaceholder: 'Contraseña *',
+  showPassword: 'Mostrar contraseña',
+  hidePassword: 'Ocultar contraseña',
   retryIn: 'Reintenta en {{seconds}} s',
   passwordLoginDisabled:
     'El inicio de sesión con contraseña está desactivado en este servidor.',

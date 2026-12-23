@@ -4,7 +4,12 @@
 
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavigationContainer } from '@react-navigation/native';
+import {
+  DarkTheme,
+  DefaultTheme,
+  NavigationContainer,
+  type Theme,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
@@ -22,6 +27,7 @@ import { DownloadsScreen } from '../../features/downloads/screens/DownloadsScree
 import { SubscriptionsScreen } from '../../features/subscriptions/screens/SubscriptionsScreen';
 import type { PlaybackCarryOver } from '../../features/player/utils/playback';
 import { AppTopBar } from '../components/AppTopBar';
+import { useAppTheme, useThemedStyles, type AppColors } from '../theme';
 
 export type MainStackParamList = {
   Home: undefined;
@@ -106,6 +112,7 @@ function SettingsScreenWrapper() {
 
 function MainStack({ onRequestChangeBackendUrl }: { onRequestChangeBackendUrl?: () => void }) {
   const { t } = useTranslation();
+  const { colors } = useAppTheme();
   const settingsContextValue = React.useMemo(
     () => ({ onChangeBackendUrl: onRequestChangeBackendUrl }),
     [onRequestChangeBackendUrl]
@@ -115,8 +122,8 @@ function MainStack({ onRequestChangeBackendUrl }: { onRequestChangeBackendUrl?: 
       <Stack.Navigator
         screenOptions={{
           header: renderTopBar,
-          headerStyle: { backgroundColor: '#1a1a1a' },
-          headerTintColor: '#fff',
+          headerStyle: { backgroundColor: colors.background },
+          headerTintColor: colors.text,
         }}
       >
       <Stack.Screen
@@ -174,8 +181,29 @@ function MainStack({ onRequestChangeBackendUrl }: { onRequestChangeBackendUrl?: 
   );
 }
 
+/** Paints the area behind and between screens like the screens themselves. */
+function useNavigationTheme(): Theme {
+  const { isDark, colors } = useAppTheme();
+  return React.useMemo(
+    () => ({
+      ...(isDark ? DarkTheme : DefaultTheme),
+      colors: {
+        primary: colors.accent,
+        background: colors.background,
+        card: colors.background,
+        text: colors.text,
+        border: colors.border,
+        notification: colors.danger,
+      },
+    }),
+    [isDark, colors]
+  );
+}
+
 export function RootNavigator({ onRequestChangeBackendUrl }: RootNavigatorProps) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
+  const navigationTheme = useNavigationTheme();
   const {
     loginRequired,
     loading,
@@ -213,14 +241,14 @@ export function RootNavigator({ onRequestChangeBackendUrl }: RootNavigatorProps)
               style={[styles.actionButton, styles.retryButton]}
               onPress={() => { refreshAuthConfig().catch(() => {}); }}
             >
-              <Text style={styles.actionButtonText}>{t('retryStartup')}</Text>
+              <Text style={styles.retryButtonText}>{t('retryStartup')}</Text>
             </TouchableOpacity>
             {onRequestChangeBackendUrl != null && (
               <TouchableOpacity
                 style={[styles.actionButton, styles.secondaryButton]}
                 onPress={onRequestChangeBackendUrl}
               >
-                <Text style={styles.actionButtonText}>{t('changeBackendUrl')}</Text>
+                <Text style={styles.secondaryButtonText}>{t('changeBackendUrl')}</Text>
               </TouchableOpacity>
             )}
           </>
@@ -230,7 +258,7 @@ export function RootNavigator({ onRequestChangeBackendUrl }: RootNavigatorProps)
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer theme={navigationTheme}>
       {showLogin ? (
         <LoginScreen
           onLoginSuccess={() => {}}
@@ -243,42 +271,47 @@ export function RootNavigator({ onRequestChangeBackendUrl }: RootNavigatorProps)
   );
 }
 
-const styles = StyleSheet.create({
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#1a1a1a',
-  },
-  loadingText: {
-    color: '#aaa',
-    textAlign: 'center',
-    paddingHorizontal: 24,
-  },
-  helpText: {
-    marginTop: 12,
-    color: '#aaa',
-    textAlign: 'center',
-    paddingHorizontal: 24,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  actionButton: {
-    marginTop: 10,
-    borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    minWidth: 160,
-    alignItems: 'center',
-  },
-  retryButton: {
-    backgroundColor: '#0a7ea4',
-  },
-  secondaryButton: {
-    backgroundColor: '#3a3a3a',
-  },
-  actionButtonText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: colors.background,
+    },
+    loadingText: {
+      color: colors.textSecondary,
+      textAlign: 'center',
+      paddingHorizontal: 24,
+    },
+    helpText: {
+      marginTop: 12,
+      color: colors.textSecondary,
+      textAlign: 'center',
+      paddingHorizontal: 24,
+      fontSize: 13,
+      lineHeight: 18,
+    },
+    actionButton: {
+      marginTop: 10,
+      borderRadius: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      minWidth: 160,
+      alignItems: 'center',
+    },
+    retryButton: {
+      backgroundColor: colors.primary,
+    },
+    secondaryButton: {
+      backgroundColor: colors.controlStrong,
+    },
+    retryButtonText: {
+      color: colors.onPrimary,
+      fontWeight: '600',
+    },
+    secondaryButtonText: {
+      color: colors.text,
+      fontWeight: '600',
+    },
+  });

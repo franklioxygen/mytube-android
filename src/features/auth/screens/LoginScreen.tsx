@@ -27,6 +27,7 @@ import {
   isPasskeySupported,
 } from '../../../core/auth/passkey';
 import { AuthRepository } from '../../../core/repositories';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
 
 type LoginMode = 'admin' | 'visitor';
 
@@ -37,6 +38,8 @@ interface LoginScreenProps {
 
 export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenProps) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isTablet = width >= 600;
@@ -199,7 +202,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
   if (authConfigLoading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color={CYAN} />
+        <ActivityIndicator size="large" color={colors.brandText} />
         <Text style={styles.loadingText}>{t('loading')}</Text>
       </View>
     );
@@ -270,7 +273,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
                 <TextInput
                   style={styles.input}
                   placeholder={t('auth:passwordPlaceholder')}
-                  placeholderTextColor="#555"
+                  placeholderTextColor={colors.textFaint}
                   secureTextEntry={!showPassword}
                   value={password}
                   onChangeText={setPassword}
@@ -285,6 +288,10 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
                   style={styles.eyeButton}
                   onPress={() => setShowPassword(v => !v)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showPassword ? t('auth:hidePassword') : t('auth:showPassword')
+                  }
                 >
                   <Text style={styles.eyeIcon}>{showPassword ? '🙈' : '👁'}</Text>
                 </TouchableOpacity>
@@ -311,7 +318,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
                 activeOpacity={0.8}
               >
                 {submitting ? (
-                  <ActivityIndicator color="#000" />
+                  <ActivityIndicator color={colors.onBrand} />
                 ) : (
                   <Text style={styles.signInButtonText}>{t('auth:signIn')}</Text>
                 )}
@@ -342,7 +349,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
                   activeOpacity={0.7}
                 >
                   {passkeyLoading ? (
-                    <ActivityIndicator color={CYAN} size="small" />
+                    <ActivityIndicator color={colors.brandText} size="small" />
                   ) : (
                     <>
                       <Text style={styles.outlinedButtonIcon}>🖐</Text>
@@ -374,213 +381,212 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
   );
 }
 
-const CYAN = '#00d9ff';
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: colors.authBackground,
+    },
+    scroll: {
+      flexGrow: 1,
+      justifyContent: 'center',
+      padding: 24,
+    },
+    scrollTablet: {
+      alignItems: 'center',
+    },
+    inner: {
+      width: '100%',
+    },
+    innerTablet: {
+      maxWidth: 480,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: colors.authBackground,
+    },
+    loadingText: {
+      color: colors.textSecondary,
+      marginTop: 12,
+    },
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: '#000',
-  },
-  scroll: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: 24,
-  },
-  scrollTablet: {
-    alignItems: 'center',
-  },
-  inner: {
-    width: '100%',
-  },
-  innerTablet: {
-    maxWidth: 480,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#000',
-  },
-  loadingText: {
-    color: '#aaa',
-    marginTop: 12,
-  },
+    // Logo + app name
+    logoRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 32,
+      gap: 10,
+    },
+    logoImg: {
+      width: 48,
+      height: 48,
+    },
+    appName: {
+      fontSize: 32,
+      fontWeight: '700',
+      color: colors.text,
+    },
 
-  // Logo + app name
-  logoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 32,
-    gap: 10,
-  },
-  logoImg: {
-    width: 48,
-    height: 48,
-  },
-  appName: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#fff',
-  },
+    // Heading
+    headingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 28,
+      gap: 10,
+    },
+    lockIcon: {
+      fontSize: 24,
+    },
+    headingText: {
+      fontSize: 28,
+      fontWeight: '600',
+      color: colors.text,
+    },
 
-  // Heading
-  headingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 28,
-    gap: 10,
-  },
-  lockIcon: {
-    fontSize: 24,
-  },
-  headingText: {
-    fontSize: 28,
-    fontWeight: '600',
-    color: '#fff',
-  },
+    // Tabs
+    tabs: {
+      flexDirection: 'row',
+      marginBottom: 24,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.borderFaint,
+    },
+    tab: {
+      flex: 1,
+      alignItems: 'center',
+      paddingBottom: 12,
+    },
+    tabText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.textFaint,
+      letterSpacing: 0.5,
+    },
+    tabTextActive: {
+      color: colors.brandText,
+    },
+    tabUnderline: {
+      position: 'absolute',
+      bottom: -1,
+      left: 0,
+      right: 0,
+      height: 2,
+      backgroundColor: colors.brandText,
+      borderRadius: 1,
+    },
 
-  // Tabs
-  tabs: {
-    flexDirection: 'row',
-    marginBottom: 24,
-    borderBottomWidth: 1,
-    borderBottomColor: '#222',
-  },
-  tab: {
-    flex: 1,
-    alignItems: 'center',
-    paddingBottom: 12,
-  },
-  tabText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#555',
-    letterSpacing: 0.5,
-  },
-  tabTextActive: {
-    color: CYAN,
-  },
-  tabUnderline: {
-    position: 'absolute',
-    bottom: -1,
-    left: 0,
-    right: 0,
-    height: 2,
-    backgroundColor: CYAN,
-    borderRadius: 1,
-  },
+    // Password input
+    inputWrapper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      marginBottom: 8,
+      backgroundColor: colors.authInput,
+    },
+    input: {
+      flex: 1,
+      paddingHorizontal: 16,
+      paddingVertical: 16,
+      fontSize: 16,
+      color: colors.text,
+    },
+    eyeButton: {
+      paddingHorizontal: 14,
+      paddingVertical: 14,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    eyeIcon: {
+      fontSize: 18,
+    },
 
-  // Password input
-  inputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#333',
-    borderRadius: 10,
-    marginBottom: 8,
-    backgroundColor: '#0d0d0d',
-  },
-  input: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    fontSize: 16,
-    color: '#fff',
-  },
-  eyeButton: {
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  eyeIcon: {
-    fontSize: 18,
-  },
+    errorText: {
+      color: colors.error,
+      marginBottom: 8,
+      fontSize: 14,
+    },
+    countdownText: {
+      color: colors.warning,
+      marginBottom: 8,
+      fontSize: 14,
+    },
 
-  errorText: {
-    color: '#f66',
-    marginBottom: 8,
-    fontSize: 14,
-  },
-  countdownText: {
-    color: '#fa0',
-    marginBottom: 8,
-    fontSize: 14,
-  },
+    // Sign in button
+    signInButton: {
+      backgroundColor: colors.brand,
+      borderRadius: 50,
+      paddingVertical: 18,
+      alignItems: 'center',
+      marginTop: 16,
+    },
+    signInButtonDisabled: {
+      opacity: 0.5,
+    },
+    signInButtonText: {
+      color: colors.onBrand,
+      fontSize: 17,
+      fontWeight: '700',
+      letterSpacing: 0.3,
+    },
 
-  // Sign in button
-  signInButton: {
-    backgroundColor: CYAN,
-    borderRadius: 50,
-    paddingVertical: 18,
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  signInButtonDisabled: {
-    opacity: 0.5,
-  },
-  signInButtonText: {
-    color: '#000',
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
+    // OR divider
+    dividerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginVertical: 24,
+      gap: 12,
+    },
+    dividerLine: {
+      flex: 1,
+      height: 1,
+      backgroundColor: colors.borderFaint,
+    },
+    dividerText: {
+      color: colors.textFaint,
+      fontSize: 13,
+      fontWeight: '600',
+      letterSpacing: 1,
+    },
 
-  // OR divider
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 24,
-    gap: 12,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: '#222',
-  },
-  dividerText: {
-    color: '#555',
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 1,
-  },
+    // Outlined buttons (passkey, backend url)
+    outlinedButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingVertical: 16,
+      marginBottom: 12,
+      gap: 10,
+    },
+    outlinedButtonDisabled: {
+      opacity: 0.5,
+    },
+    outlinedButtonIcon: {
+      fontSize: 18,
+    },
+    outlinedButtonText: {
+      color: colors.brandText,
+      fontSize: 15,
+      fontWeight: '600',
+    },
 
-  // Outlined buttons (passkey, backend url)
-  outlinedButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#333',
-    borderRadius: 10,
-    paddingVertical: 16,
-    marginBottom: 12,
-    gap: 10,
-  },
-  outlinedButtonDisabled: {
-    opacity: 0.5,
-  },
-  outlinedButtonIcon: {
-    fontSize: 18,
-  },
-  outlinedButtonText: {
-    color: CYAN,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-
-  notice: {
-    color: '#aaa',
-    fontSize: 15,
-    lineHeight: 22,
-    textAlign: 'center',
-  },
-  hint: {
-    color: '#555',
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 16,
-  },
-});
+    notice: {
+      color: colors.textSecondary,
+      fontSize: 15,
+      lineHeight: 22,
+      textAlign: 'center',
+    },
+    hint: {
+      color: colors.textFaint,
+      fontSize: 12,
+      textAlign: 'center',
+      marginTop: 16,
+    },
+  });

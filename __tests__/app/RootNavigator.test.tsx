@@ -1,6 +1,9 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { RootNavigator } from '../../src/app/navigation/RootNavigator';
+import { AppThemeProvider } from '../../src/app/theme';
+import { palettes } from '../../src/app/theme/colors';
 
 const mockAuth = {
   loading: false,
@@ -14,8 +17,12 @@ jest.mock('../../src/core/auth/AuthContext', () => ({ useAuth: () => mockAuth })
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
+const mockContainer = jest.fn();
 jest.mock('@react-navigation/native', () => ({
-  NavigationContainer: ({ children }: { children: React.ReactNode }) => children,
+  NavigationContainer: (props: { children: React.ReactNode }) => {
+    mockContainer(props);
+    return props.children;
+  },
 }));
 jest.mock('@react-navigation/native-stack', () => ({
   createNativeStackNavigator: () => ({
@@ -70,6 +77,30 @@ describe('RootNavigator startup gate', () => {
     expect(mockAuth.refreshAuthConfig).toHaveBeenCalledTimes(1);
     fireEvent.press(screen.getByText('changeBackendUrl'));
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  test.each(['light', 'dark'] as const)('follows the %s theme', mode => {
+    const colors = palettes[mode];
+    const tree = () => (
+      <AppThemeProvider mode={mode}>
+        <RootNavigator onRequestChangeBackendUrl={jest.fn()} />
+      </AppThemeProvider>
+    );
+    render(tree());
+    expect(mockContainer).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        theme: expect.objectContaining({
+          colors: expect.objectContaining({ background: colors.background }),
+        }),
+      })
+    );
+
+    mockAuth.startupProbeFailed = true;
+    screen.rerender(tree());
+    const colorOf = (label: string) =>
+      StyleSheet.flatten(screen.getByText(label).props.style).color;
+    expect(colorOf('retryStartup')).toBe(colors.onPrimary);
+    expect(colorOf('changeBackendUrl')).toBe(colors.text);
   });
 
   test('shows login without a session and content with one', () => {

@@ -3,6 +3,7 @@ import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatDuration } from '../../core/utils/formatDuration';
 import { getThumbnailUrl } from '../../core/utils/mediaUrl';
+import { useThemedStyles, type AppColors } from '../theme';
 import type { Video } from '../../types';
 
 interface VideoCardProps {
@@ -24,6 +25,7 @@ export function VideoCard({
   action,
 }: VideoCardProps) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
   const thumb = getThumbnailUrl(video);
   return (
     <View style={[styles.wrap, isGrid && styles.wrapGrid]}>
@@ -60,59 +62,60 @@ export function VideoCard({
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: {
-    marginBottom: 12,
-  },
-  wrapGrid: {
-    flex: 1,
-    marginHorizontal: 6,
-  },
-  card: {
-    flex: 1,
-    flexDirection: 'row',
-    backgroundColor: '#2a2a2a',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  touchable: {
-    flex: 1,
-    flexDirection: 'row',
-  },
-  action: {
-    alignSelf: 'center',
-  },
-  thumb: {
-    width: 120,
-    height: 68,
-    backgroundColor: '#333',
-  },
-  thumbPlaceholder: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  thumbPlaceholderText: {
-    color: '#666',
-    fontSize: 12,
-  },
-  info: {
-    flex: 1,
-    padding: 12,
-    justifyContent: 'center',
-  },
-  title: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  author: {
-    color: '#aaa',
-    fontSize: 14,
-    marginBottom: 2,
-  },
-  meta: {
-    color: '#888',
-    fontSize: 12,
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    wrap: {
+      marginBottom: 12,
+    },
+    wrapGrid: {
+      flex: 1,
+      marginHorizontal: 6,
+    },
+    card: {
+      flex: 1,
+      flexDirection: 'row',
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      overflow: 'hidden',
+    },
+    touchable: {
+      flex: 1,
+      flexDirection: 'row',
+    },
+    action: {
+      alignSelf: 'center',
+    },
+    thumb: {
+      width: 120,
+      height: 68,
+      backgroundColor: colors.thumbnail,
+    },
+    thumbPlaceholder: {
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    thumbPlaceholderText: {
+      color: colors.textSubtle,
+      fontSize: 12,
+    },
+    info: {
+      flex: 1,
+      padding: 12,
+      justifyContent: 'center',
+    },
+    title: {
+      color: colors.text,
+      fontSize: 16,
+      fontWeight: '600',
+      marginBottom: 4,
+    },
+    author: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      marginBottom: 2,
+    },
+    meta: {
+      color: colors.textMuted,
+      fontSize: 12,
+    },
+  });

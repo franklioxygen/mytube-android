@@ -87,6 +87,16 @@ describe('LoginScreen', () => {
     expect(mockAuth.loginAsAdmin).toHaveBeenCalledWith('secret');
   });
 
+  test('the password toggle says what pressing it does', async () => {
+    await renderLogin();
+    const isHidden = () => screen.getByPlaceholderText('Password *').props.secureTextEntry;
+    expect(isHidden()).toBe(true);
+    fireEvent.press(screen.getByRole('button', { name: 'Show password' }));
+    expect(isHidden()).toBe(false);
+    fireEvent.press(screen.getByRole('button', { name: 'Hide password' }));
+    expect(isHidden()).toBe(true);
+  });
+
   test('switching role clears the password and the last error', async () => {
     await renderLogin();
     fireEvent.changeText(screen.getByPlaceholderText('Password *'), 'secret');

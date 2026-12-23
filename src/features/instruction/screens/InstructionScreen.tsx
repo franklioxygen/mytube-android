@@ -7,9 +7,12 @@ import { Text, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { SettingsRepository, settingsQueryKeys } from '../../../core/repositories';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
 
 export function InstructionScreen() {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useAppTheme();
   const { data: version, isLoading: versionLoading } = useQuery({
     queryKey: settingsQueryKeys.systemVersion,
     queryFn: () => SettingsRepository.getSystemVersion(),
@@ -31,7 +34,7 @@ export function InstructionScreen() {
       <Text style={styles.subtitle}>{t('instruction:versionHeading')}</Text>
       <Text style={styles.paragraph}>{t('instruction:versionBody')}</Text>
       {versionLoading ? (
-        <ActivityIndicator size="small" color="#888" style={styles.versionLoader} />
+        <ActivityIndicator size="small" color={colors.textMuted} style={styles.versionLoader} />
       ) : version != null ? (
         <Text style={styles.versionText}>
           {t('instruction:serverVersion', { version: version.currentVersion ?? '—' })}
@@ -41,40 +44,41 @@ export function InstructionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#1a1a1a',
-  },
-  content: {
-    padding: 24,
-    paddingBottom: 48,
-  },
-  title: {
-    color: '#fff',
-    fontSize: 22,
-    fontWeight: '600',
-    marginBottom: 16,
-  },
-  subtitle: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  paragraph: {
-    color: '#ccc',
-    fontSize: 14,
-    lineHeight: 22,
-    marginBottom: 8,
-  },
-  versionLoader: {
-    marginTop: 16,
-  },
-  versionText: {
-    color: '#888',
-    fontSize: 12,
-    marginTop: 16,
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: 24,
+      paddingBottom: 48,
+    },
+    title: {
+      color: colors.text,
+      fontSize: 22,
+      fontWeight: '600',
+      marginBottom: 16,
+    },
+    subtitle: {
+      color: colors.text,
+      fontSize: 16,
+      fontWeight: '600',
+      marginTop: 16,
+      marginBottom: 8,
+    },
+    paragraph: {
+      color: colors.textBody,
+      fontSize: 14,
+      lineHeight: 22,
+      marginBottom: 8,
+    },
+    versionLoader: {
+      marginTop: 16,
+    },
+    versionText: {
+      color: colors.textMuted,
+      fontSize: 12,
+      marginTop: 16,
+    },
+  });

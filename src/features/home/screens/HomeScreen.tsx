@@ -29,6 +29,7 @@ import { getVideoCardColumns } from '../../../core/utils/layout';
 import { formatDuration } from '../../../core/utils/formatDuration';
 import { useCollectionVideoCount } from '../../../hooks/useCollectionVideoCount';
 import { useVisibleVideos } from '../../../hooks/useVisibleVideos';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
 import { useSidebar } from '../context/SidebarContext';
 import { HomeSidebar } from '../components/HomeSidebar';
 import {
@@ -152,6 +153,7 @@ function LoadError({
   onRetry: () => void;
 }) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.centered}>
       <Text style={styles.errorText}>
@@ -178,6 +180,8 @@ function SortDropdown({
   onSelect: (s: SortOption) => void;
 }) {
   const { t } = useTranslation();
+  const dropStyles = useThemedStyles(makeDropStyles);
+  const { colors } = useAppTheme();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <TouchableOpacity
@@ -202,13 +206,13 @@ function SortDropdown({
                 <MaterialIcons
                   name={opt.icon}
                   size={18}
-                  color={active ? '#fff' : '#aaa'}
+                  color={active ? colors.text : colors.textSecondary}
                   style={dropStyles.icon}
                 />
                 <Text style={[dropStyles.label, active && dropStyles.labelActive]}>
                   {t(opt.labelKey)}
                 </Text>
-                {active && <MaterialIcons name="check" size={16} color="#0a7ea4" />}
+                {active && <MaterialIcons name="check" size={16} color={colors.accent} />}
               </TouchableOpacity>
             );
           })}
@@ -218,59 +222,62 @@ function SortDropdown({
   );
 }
 
-const dropStyles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'flex-start',
-    alignItems: 'flex-end',
-    paddingTop: 52,
-    paddingRight: 8,
-  },
-  panel: {
-    backgroundColor: '#2c2c2c',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#3a3a3a',
-    minWidth: 240,
-    overflow: 'hidden',
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-    gap: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#3a3a3a',
-  },
-  rowActive: {
-    backgroundColor: '#1e3a4a',
-  },
-  icon: {
-    width: 22,
-    textAlign: 'center',
-  },
-  label: {
-    flex: 1,
-    color: '#ddd',
-    fontSize: 14,
-  },
-  labelActive: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-});
+const makeDropStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: colors.scrimLight,
+      justifyContent: 'flex-start',
+      alignItems: 'flex-end',
+      paddingTop: 52,
+      paddingRight: 8,
+    },
+    panel: {
+      backgroundColor: colors.surfacePopover,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.borderControl,
+      minWidth: 240,
+      overflow: 'hidden',
+      elevation: 8,
+      shadowColor: colors.shadow,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.4,
+      shadowRadius: 8,
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 13,
+      gap: 12,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.borderControl,
+    },
+    rowActive: {
+      backgroundColor: colors.selected,
+    },
+    icon: {
+      width: 22,
+      textAlign: 'center',
+    },
+    label: {
+      flex: 1,
+      color: colors.textSoft,
+      fontSize: 14,
+    },
+    labelActive: {
+      color: colors.text,
+      fontWeight: '600',
+    },
+  });
 
 // ─── Collections tab content ──────────────────────────────────────────────────
 
 function CollectionsTab() {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
+  const colStyles = useThemedStyles(makeColStyles);
   const getVideoCount = useCollectionVideoCount();
   const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const {
@@ -300,7 +307,7 @@ function CollectionsTab() {
         <Text style={colStyles.chevron}>›</Text>
       </TouchableOpacity>
     ),
-    [navigation, getVideoCount, t]
+    [navigation, getVideoCount, t, colStyles]
   );
 
   if (isLoading && collections.length === 0) {
@@ -330,23 +337,24 @@ function CollectionsTab() {
   );
 }
 
-const colStyles = StyleSheet.create({
-  list: { padding: 12, paddingBottom: 32 },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#2a2a2a',
-    borderRadius: 10,
-    padding: 14,
-    marginBottom: 10,
-    gap: 12,
-  },
-  folderIcon: { fontSize: 22 },
-  cardInfo: { flex: 1 },
-  cardName: { color: '#fff', fontSize: 15, fontWeight: '600', marginBottom: 2 },
-  cardMeta: { color: '#888', fontSize: 13 },
-  chevron: { color: '#555', fontSize: 20, fontWeight: '300' },
-});
+const makeColStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    list: { padding: 12, paddingBottom: 32 },
+    card: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderRadius: 10,
+      padding: 14,
+      marginBottom: 10,
+      gap: 12,
+    },
+    folderIcon: { fontSize: 22 },
+    cardInfo: { flex: 1 },
+    cardName: { color: colors.text, fontSize: 15, fontWeight: '600', marginBottom: 2 },
+    cardMeta: { color: colors.textMuted, fontSize: 13 },
+    chevron: { color: colors.textFaint, fontSize: 20, fontWeight: '300' },
+  });
 
 // ─── History tab content ──────────────────────────────────────────────────────
 
@@ -360,6 +368,7 @@ function HistoryTab({
   randomRank: RandomRank;
 }) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
   const { width, height } = useWindowDimensions();
   const numColumns = getVideoCardColumns(width, height);
   const isGrid = numColumns > 1;
@@ -424,7 +433,7 @@ function HistoryTab({
         </View>
       );
     },
-    [onVideoPress, isGrid, cardWidth, t]
+    [onVideoPress, isGrid, cardWidth, t, styles]
   );
 
   if (isLoading && history.length === 0) {
@@ -467,6 +476,8 @@ const FILTER_CLEAR_HIT_SLOP = { top: 8, bottom: 8, left: 14, right: 14 };
 
 export function HomeScreen({ onVideoPress }: HomeScreenProps) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useAppTheme();
   const { width, height } = useWindowDimensions();
   const numColumns = getVideoCardColumns(width, height);
   const isGrid = numColumns > 1;
@@ -556,7 +567,7 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
         </View>
       );
     },
-    [onVideoPress, isGrid, cardWidth, t]
+    [onVideoPress, isGrid, cardWidth, t, styles]
   );
 
   const keyExtractor = useCallback((item: Video) => item.id, []);
@@ -587,7 +598,7 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
 
         {(['videos', 'collections', 'history'] as ActiveTab[]).map(tab => {
           const active = activeTab === tab;
-          const iconColor = active ? '#0a7ea4' : '#888';
+          const iconColor = active ? colors.accent : colors.textMuted;
           return (
             <TouchableOpacity
               key={tab}
@@ -637,7 +648,7 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
           <MaterialIcons
             name="sort"
             size={20}
-            color={sortDropdownVisible ? '#0a7ea4' : '#888'}
+            color={sortDropdownVisible ? colors.accent : colors.textMuted}
           />
         </TouchableOpacity>
       </View>
@@ -706,285 +717,286 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#1a1a1a',
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  loadingText: {
-    color: '#aaa',
-    marginTop: 12,
-  },
-  errorText: {
-    color: '#f66',
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  retryButton: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    backgroundColor: '#0a7ea4',
-    borderRadius: 8,
-  },
-  retryButtonText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  emptyText: {
-    color: '#666',
-    textAlign: 'center',
-    marginTop: 32,
-    fontSize: 14,
-  },
-  // ── Toolbar ──
-  toolbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 10,
-    paddingRight: 8,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#2a2a2a',
-    gap: 8,
-  },
-  sidebarToggle: {
-    width: 34,
-    height: 34,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#3a3a3a',
-    backgroundColor: '#2a2a2a',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sidebarToggleActive: {
-    borderColor: '#0a7ea4',
-    backgroundColor: '#1e3a4a',
-  },
-  sidebarIcon: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  sidebarIconLeft: {
-    width: 5,
-    height: 16,
-    borderRadius: 2,
-    backgroundColor: '#777',
-  },
-  sidebarIconLeftActive: {
-    backgroundColor: '#0a7ea4',
-  },
-  sidebarIconLines: {
-    gap: 3,
-  },
-  sidebarIconLine: {
-    width: 11,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: '#666',
-  },
-  sidebarIconLineShort: {
-    width: 8,
-  },
-  sidebarIconLineActive: {
-    backgroundColor: '#0a7ea4',
-  },
-  toolbarSpacer: {
-    flex: 1,
-  },
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 24,
+    },
+    loadingText: {
+      color: colors.textSecondary,
+      marginTop: 12,
+    },
+    errorText: {
+      color: colors.error,
+      textAlign: 'center',
+      marginBottom: 16,
+    },
+    retryButton: {
+      paddingHorizontal: 24,
+      paddingVertical: 12,
+      backgroundColor: colors.primary,
+      borderRadius: 8,
+    },
+    retryButtonText: {
+      color: colors.onPrimary,
+      fontWeight: '600',
+    },
+    emptyText: {
+      color: colors.textSubtle,
+      textAlign: 'center',
+      marginTop: 32,
+      fontSize: 14,
+    },
+    // ── Toolbar ──
+    toolbar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingLeft: 10,
+      paddingRight: 8,
+      paddingVertical: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.borderSubtle,
+      gap: 8,
+    },
+    sidebarToggle: {
+      width: 34,
+      height: 34,
+      borderRadius: 6,
+      borderWidth: 1,
+      borderColor: colors.borderControl,
+      backgroundColor: colors.surface,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    sidebarToggleActive: {
+      borderColor: colors.accent,
+      backgroundColor: colors.selected,
+    },
+    sidebarIcon: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+    },
+    sidebarIconLeft: {
+      width: 5,
+      height: 16,
+      borderRadius: 2,
+      backgroundColor: colors.iconMuted,
+    },
+    sidebarIconLeftActive: {
+      backgroundColor: colors.accent,
+    },
+    sidebarIconLines: {
+      gap: 3,
+    },
+    sidebarIconLine: {
+      width: 11,
+      height: 2,
+      borderRadius: 1,
+      backgroundColor: colors.iconInactive,
+    },
+    sidebarIconLineShort: {
+      width: 8,
+    },
+    sidebarIconLineActive: {
+      backgroundColor: colors.accent,
+    },
+    toolbarSpacer: {
+      flex: 1,
+    },
 
-  tab: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  tabActive: {
-    borderColor: '#0a7ea4',
-    backgroundColor: '#0a1e28',
-  },
-  tabText: {
-    color: '#888',
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  tabTextActive: {
-    color: '#0a7ea4',
-  },
-  playIcon: {
-    width: 0,
-    height: 0,
-    borderStyle: 'solid',
-    borderLeftWidth: 11,
-    borderTopWidth: 7,
-    borderBottomWidth: 7,
-    borderTopColor: 'transparent',
-    borderBottomColor: 'transparent',
-  },
-  gridIcon: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    width: 13,
-    gap: 2,
-  },
-  gridIconCell: {
-    width: 5,
-    height: 5,
-    borderRadius: 1,
-  },
-  clockIcon: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 2,
-  },
+    tab: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 6,
+      borderWidth: 1,
+      borderColor: 'transparent',
+    },
+    tabActive: {
+      borderColor: colors.accent,
+      backgroundColor: colors.selectedSubtle,
+    },
+    tabText: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: '700',
+      letterSpacing: 0.5,
+    },
+    tabTextActive: {
+      color: colors.accent,
+    },
+    playIcon: {
+      width: 0,
+      height: 0,
+      borderStyle: 'solid',
+      borderLeftWidth: 11,
+      borderTopWidth: 7,
+      borderBottomWidth: 7,
+      borderTopColor: 'transparent',
+      borderBottomColor: 'transparent',
+    },
+    gridIcon: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      width: 13,
+      gap: 2,
+    },
+    gridIconCell: {
+      width: 5,
+      height: 5,
+      borderRadius: 1,
+    },
+    clockIcon: {
+      width: 14,
+      height: 14,
+      borderRadius: 7,
+      borderWidth: 2,
+    },
 
-  sortButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#3a3a3a',
-    backgroundColor: '#2a2a2a',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 4,
-  },
-  sortButtonActive: {
-    borderColor: '#0a7ea4',
-    backgroundColor: '#1e3a4a',
-  },
-  sortButtonDisabled: {
-    opacity: 0.4,
-  },
-  // ── Filter banner ──
-  filterBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#1e3a4a',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#0a7ea4',
-  },
-  filterBannerText: {
-    color: '#7dd3f0',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  filterClear: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    backgroundColor: '#0a7ea4',
-    borderRadius: 12,
-  },
-  filterClearText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  // ── Video cards ──
-  list: {
-    padding: 12,
-    paddingBottom: 32,
-  },
-  columnWrapper: {
-    gap: 12,
-  },
-  cardWrap: {
-    marginBottom: 16,
-  },
-  card: {
-    flex: 1,
-    flexDirection: 'column',
-    backgroundColor: 'transparent',
-  },
-  thumbContainer: {
-    width: '100%',
-    aspectRatio: 16 / 9,
-    borderRadius: 8,
-    overflow: 'hidden',
-    backgroundColor: '#333',
-  },
-  thumb: {
-    width: '100%',
-    height: '100%',
-  },
-  thumbPlaceholder: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  thumbPlaceholderText: {
-    color: '#666',
-    fontSize: 12,
-  },
-  durationBadge: {
-    position: 'absolute',
-    bottom: 4,
-    right: 4,
-    backgroundColor: 'rgba(0,0,0,0.8)',
-    borderRadius: 3,
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-  },
-  durationText: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  progressBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 3,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: '#f00',
-  },
-  info: {
-    paddingTop: 8,
-    paddingHorizontal: 2,
-    minHeight: 60,
-  },
-  title: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 4,
-    lineHeight: 20,
-    minHeight: 40,
-  },
-  author: {
-    color: '#aaa',
-    fontSize: 13,
-    flex: 1,
-    marginRight: 8,
-  },
-  meta: {
-    color: '#888',
-    fontSize: 12,
-    flexShrink: 0,
-    textAlign: 'right',
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 'auto',
-  },
-  metaSpacer: {
-    flex: 1,
-  },
-});
+    sortButton: {
+      width: 34,
+      height: 34,
+      borderRadius: 6,
+      borderWidth: 1,
+      borderColor: colors.borderControl,
+      backgroundColor: colors.surface,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginLeft: 4,
+    },
+    sortButtonActive: {
+      borderColor: colors.accent,
+      backgroundColor: colors.selected,
+    },
+    sortButtonDisabled: {
+      opacity: 0.4,
+    },
+    // ── Filter banner ──
+    filterBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.selected,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.accent,
+    },
+    filterBannerText: {
+      color: colors.onSelected,
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    filterClear: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      backgroundColor: colors.primary,
+      borderRadius: 12,
+    },
+    filterClearText: {
+      color: colors.onPrimary,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    // ── Video cards ──
+    list: {
+      padding: 12,
+      paddingBottom: 32,
+    },
+    columnWrapper: {
+      gap: 12,
+    },
+    cardWrap: {
+      marginBottom: 16,
+    },
+    card: {
+      flex: 1,
+      flexDirection: 'column',
+      backgroundColor: 'transparent',
+    },
+    thumbContainer: {
+      width: '100%',
+      aspectRatio: 16 / 9,
+      borderRadius: 8,
+      overflow: 'hidden',
+      backgroundColor: colors.thumbnail,
+    },
+    thumb: {
+      width: '100%',
+      height: '100%',
+    },
+    thumbPlaceholder: {
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    thumbPlaceholderText: {
+      color: colors.textSubtle,
+      fontSize: 12,
+    },
+    durationBadge: {
+      position: 'absolute',
+      bottom: 4,
+      right: 4,
+      backgroundColor: colors.videoScrim,
+      borderRadius: 3,
+      paddingHorizontal: 4,
+      paddingVertical: 2,
+    },
+    durationText: {
+      color: colors.onVideo,
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    progressBar: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      height: 3,
+      backgroundColor: colors.watchedTrack,
+    },
+    progressFill: {
+      height: '100%',
+      backgroundColor: colors.watchedFill,
+    },
+    info: {
+      paddingTop: 8,
+      paddingHorizontal: 2,
+      minHeight: 60,
+    },
+    title: {
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: '600',
+      marginBottom: 4,
+      lineHeight: 20,
+      minHeight: 40,
+    },
+    author: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      flex: 1,
+      marginRight: 8,
+    },
+    meta: {
+      color: colors.textMuted,
+      fontSize: 12,
+      flexShrink: 0,
+      textAlign: 'right',
+    },
+    metaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: 'auto',
+    },
+    metaSpacer: {
+      flex: 1,
+    },
+  });

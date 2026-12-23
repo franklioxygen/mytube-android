@@ -6,6 +6,8 @@ const auth: Translation<typeof en> = {
   tabAdmin: '管理员',
   tabVisitor: '访客',
   passwordPlaceholder: '密码 *',
+  showPassword: '显示密码',
+  hidePassword: '隐藏密码',
   retryIn: '{{seconds}} 秒后可重试',
   passwordLoginDisabled: '此服务器已停用密码登录。',
   signInImpossible:

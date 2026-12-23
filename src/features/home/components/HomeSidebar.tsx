@@ -20,6 +20,7 @@ import {
 import { useCollectionVideoCount } from '../../../hooks/useCollectionVideoCount';
 import { useVisibleVideos } from '../../../hooks/useVisibleVideos';
 import { getThumbnailUrl } from '../../../core/utils/mediaUrl';
+import { useThemedStyles, type AppColors } from '../../../app/theme';
 import type { MainStackParamList } from '../../../app/navigation/RootNavigator';
 import { useSidebar } from '../context/SidebarContext';
 
@@ -36,6 +37,7 @@ function SectionHeader({
   expanded: boolean;
   onToggle: () => void;
 }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <TouchableOpacity
       style={styles.sectionHeader}
@@ -66,6 +68,7 @@ function SectionPlaceholder({
   emptyText: string;
 }) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
   if (loading) return <Text style={styles.emptyText}>{t('loading')}</Text>;
   if (!failed) return <Text style={styles.emptyText}>{emptyText}</Text>;
   return (
@@ -79,6 +82,7 @@ function SectionPlaceholder({
 
 function CollectionsSection({ onNavigate }: { onNavigate: () => void }) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
   const [expanded, setExpanded] = useState(true);
   const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const getVideoCount = useCollectionVideoCount();
@@ -145,6 +149,7 @@ function CollectionsSection({ onNavigate }: { onNavigate: () => void }) {
 
 function TagsSection({ onSelectFilter }: { onSelectFilter: (tag: string | null) => void }) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
   const [expanded, setExpanded] = useState(true);
   const { filter } = useSidebar();
   const { data: videos = [], isPending, isLoadingError, refetch } = useVisibleVideos();
@@ -205,6 +210,7 @@ function TagsSection({ onSelectFilter }: { onSelectFilter: (tag: string | null) 
 
 function AuthorsSection({ onSelectFilter }: { onSelectFilter: (author: string | null) => void }) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
   const [expanded, setExpanded] = useState(true);
   const { filter } = useSidebar();
   const { data: videos = [], isPending, isLoadingError, refetch } = useVisibleVideos();
@@ -287,6 +293,7 @@ function AuthorsSection({ onSelectFilter }: { onSelectFilter: (author: string | 
 
 export function HomeSidebar({ showFilters }: { showFilters: boolean }) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
   const { isOpen, close, setFilter } = useSidebar();
   const slideAnim = useRef(new Animated.Value(-SIDEBAR_WIDTH)).current;
   const backdropAnim = useRef(new Animated.Value(0)).current;
@@ -393,155 +400,156 @@ export function HomeSidebar({ showFilters }: { showFilters: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-  },
-  panel: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    bottom: 0,
-    width: SIDEBAR_WIDTH,
-    backgroundColor: '#222',
-    borderRightWidth: 1,
-    borderRightColor: '#333',
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 4, height: 0 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: '#1e1e1e',
-  },
-  sectionTitle: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-    textTransform: 'uppercase',
-  },
-  chevron: {
-    color: '#888',
-    fontSize: 10,
-  },
-  sectionBody: {
-    paddingVertical: 4,
-  },
-  emptyText: {
-    color: '#666',
-    fontSize: 13,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  // Collections
-  collectionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    gap: 10,
-  },
-  folderIcon: {
-    fontSize: 16,
-  },
-  collectionName: {
-    flex: 1,
-    color: '#ddd',
-    fontSize: 14,
-  },
-  countBadge: {
-    backgroundColor: '#3a3a3a',
-    borderRadius: 10,
-    minWidth: 22,
-    height: 22,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-  },
-  countText: {
-    color: '#aaa',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  // Tags
-  tagsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 8,
-  },
-  tagChip: {
-    backgroundColor: '#333',
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: '#444',
-  },
-  tagChipActive: {
-    backgroundColor: '#0a7ea4',
-    borderColor: '#0a7ea4',
-  },
-  tagChipText: {
-    color: '#ccc',
-    fontSize: 13,
-  },
-  tagChipTextActive: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  // Authors
-  authorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    gap: 10,
-    borderRadius: 6,
-    marginHorizontal: 4,
-  },
-  authorRowActive: {
-    backgroundColor: '#2a3a44',
-  },
-  avatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-  },
-  avatarFallback: {
-    backgroundColor: '#3a3a3a',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarInitial: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  authorName: {
-    flex: 1,
-    color: '#ddd',
-    fontSize: 14,
-  },
-  authorNameActive: {
-    color: '#0a7ea4',
-    fontWeight: '600',
-  },
-  bottomSpacer: {
-    height: 32,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#2a2a2a',
-    marginVertical: 2,
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    backdrop: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: colors.scrimSidebar,
+    },
+    panel: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      bottom: 0,
+      width: SIDEBAR_WIDTH,
+      backgroundColor: colors.surfacePanel,
+      borderRightWidth: 1,
+      borderRightColor: colors.border,
+      elevation: 8,
+      shadowColor: colors.shadow,
+      shadowOffset: { width: 4, height: 0 },
+      shadowOpacity: 0.4,
+      shadowRadius: 8,
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      backgroundColor: colors.surfacePanelHeader,
+    },
+    sectionTitle: {
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: '700',
+      letterSpacing: 0.3,
+      textTransform: 'uppercase',
+    },
+    chevron: {
+      color: colors.textMuted,
+      fontSize: 10,
+    },
+    sectionBody: {
+      paddingVertical: 4,
+    },
+    emptyText: {
+      color: colors.textSubtle,
+      fontSize: 13,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+    },
+    // Collections
+    collectionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      gap: 10,
+    },
+    folderIcon: {
+      fontSize: 16,
+    },
+    collectionName: {
+      flex: 1,
+      color: colors.textSoft,
+      fontSize: 14,
+    },
+    countBadge: {
+      backgroundColor: colors.controlStrong,
+      borderRadius: 10,
+      minWidth: 22,
+      height: 22,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 6,
+    },
+    countText: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    // Tags
+    tagsWrap: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      gap: 8,
+    },
+    tagChip: {
+      backgroundColor: colors.control,
+      borderRadius: 16,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+    },
+    tagChipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.accent,
+    },
+    tagChipText: {
+      color: colors.textBody,
+      fontSize: 13,
+    },
+    tagChipTextActive: {
+      color: colors.onPrimary,
+      fontWeight: '600',
+    },
+    // Authors
+    authorRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 9,
+      gap: 10,
+      borderRadius: 6,
+      marginHorizontal: 4,
+    },
+    authorRowActive: {
+      backgroundColor: colors.selectedRow,
+    },
+    avatar: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+    },
+    avatarFallback: {
+      backgroundColor: colors.controlStrong,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    avatarInitial: {
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    authorName: {
+      flex: 1,
+      color: colors.textSoft,
+      fontSize: 14,
+    },
+    authorNameActive: {
+      color: colors.accent,
+      fontWeight: '600',
+    },
+    bottomSpacer: {
+      height: 32,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: colors.borderSubtle,
+      marginVertical: 2,
+    },
+  });
