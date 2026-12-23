@@ -13,6 +13,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useThemedStyles, type AppColors } from '../../../app/theme';
 import { useAuth } from '../../../core/auth/AuthContext';
 import { useSettingsQuery } from '../../../core/repositories';
 import { canMutate } from '../../../core/utils/roleGate';
@@ -64,6 +65,7 @@ function VideoDetail({
   playback: carryOver,
 }: VideoDetailScreenProps) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
   const { width, height } = useWindowDimensions();
   const isTabletLandscape = Math.min(width, height) >= 600 && width > height;
   const { role, loginRequired } = useAuth();
@@ -254,55 +256,56 @@ function VideoDetail({
 
 const NO_TAGS: string[] = [];
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#1a1a1a',
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  loadingText: {
-    color: '#aaa',
-    marginTop: 12,
-  },
-  errorText: {
-    color: '#f66',
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  errorActions: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingBottom: 32,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: '#333',
-    marginVertical: 0,
-  },
-  upNextInline: {
-    paddingTop: 4,
-  },
-  tabletRow: {
-    flex: 1,
-    flexDirection: 'row',
-  },
-  tabletMain: {
-    flex: 1,
-  },
-  upNextSidebar: {
-    width: 340,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderLeftColor: '#333',
-    backgroundColor: '#1a1a1a',
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 24,
+    },
+    loadingText: {
+      color: colors.textSecondary,
+      marginTop: 12,
+    },
+    errorText: {
+      color: colors.error,
+      textAlign: 'center',
+      marginBottom: 16,
+    },
+    errorActions: {
+      flexDirection: 'row',
+      gap: 12,
+    },
+    scroll: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingBottom: 32,
+    },
+    divider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.border,
+      marginVertical: 0,
+    },
+    upNextInline: {
+      paddingTop: 4,
+    },
+    tabletRow: {
+      flex: 1,
+      flexDirection: 'row',
+    },
+    tabletMain: {
+      flex: 1,
+    },
+    upNextSidebar: {
+      width: 340,
+      borderLeftWidth: StyleSheet.hairlineWidth,
+      borderLeftColor: colors.border,
+      backgroundColor: colors.background,
+    },
+  });

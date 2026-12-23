@@ -2,7 +2,8 @@ import React from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
-import { tagStyles } from './tagStyles';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
+import { makeTagStyles } from './tagStyles';
 
 const REMOVE_HIT_SLOP = { top: 12, bottom: 12, left: 4, right: 12 };
 
@@ -19,11 +20,14 @@ export function TagsRow({
   onRemove: (tag: string) => void;
 }) {
   const { t } = useTranslation();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
+  const tagStyles = useThemedStyles(makeTagStyles);
   if (!canWrite) {
     if (tags.length === 0) return null;
     return (
       <View style={styles.row}>
-        <MaterialIcons name="local-offer" size={15} color="#888" style={styles.icon} />
+        <MaterialIcons name="local-offer" size={15} color={colors.textMuted} style={styles.icon} />
         <View style={tagStyles.chips}>
           {tags.map(tag => (
             <View key={tag} style={styles.chip}>
@@ -49,7 +53,7 @@ export function TagsRow({
       accessibilityRole="button"
       accessibilityLabel={t('modalTagsTitle')}
     >
-      <MaterialIcons name="local-offer" size={15} color="#888" style={styles.icon} />
+      <MaterialIcons name="local-offer" size={15} color={colors.textMuted} style={styles.icon} />
       {tags.length === 0 ? (
         <Text style={styles.placeholder}>{t('player:tags')}</Text>
       ) : (
@@ -63,40 +67,41 @@ export function TagsRow({
                 accessibilityRole="button"
                 accessibilityLabel={t('player:removeTag', { name: tag })}
               >
-                <MaterialIcons name="close" size={12} color="#aaa" />
+                <MaterialIcons name="close" size={12} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
           ))}
-          <MaterialIcons name="add" size={16} color="#888" />
+          <MaterialIcons name="add" size={16} color={colors.textMuted} />
         </View>
       )}
     </TouchableOpacity>
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  icon: {
-    marginRight: 4,
-  },
-  placeholder: {
-    color: '#666',
-    fontSize: 13,
-    fontStyle: 'italic',
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#2a3a4a',
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+    },
+    icon: {
+      marginRight: 4,
+    },
+    placeholder: {
+      color: colors.textSubtle,
+      fontSize: 13,
+      fontStyle: 'italic',
+    },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.tag,
+      borderRadius: 12,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+    },
+  });

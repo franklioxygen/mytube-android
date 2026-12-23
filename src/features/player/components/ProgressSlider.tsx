@@ -2,6 +2,7 @@ import React, { useRef, useState, useSyncExternalStore } from 'react';
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useThemedStyles, type AppColors } from '../../../app/theme';
 import { formatSeconds } from '../utils/playback';
 import type { PlaybackClock } from '../utils/playbackClock';
 
@@ -20,6 +21,7 @@ export function ProgressSlider({
   onSeekTo: (seconds: number) => void;
 }) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
   const currentTime = useSyncExternalStore(clock.subscribe, clock.get);
   const [seekRatio, setSeekRatio] = useState<number | null>(null);
   const widthRef = useRef(0);
@@ -96,49 +98,50 @@ export function ProgressSlider({
 const TRACK_HIT_SLOP = { top: 8, bottom: 12 };
 const SEEK_ACTIONS = [{ name: 'increment' }, { name: 'decrement' }];
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingTop: 8,
-    paddingBottom: 4,
-    gap: 8,
-  },
-  time: {
-    color: '#ccc',
-    fontSize: 11,
-    minWidth: 38,
-    textAlign: 'center',
-  },
-  track: {
-    flex: 1,
-    height: 20,
-    position: 'relative',
-    justifyContent: 'center',
-  },
-  rail: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: 4,
-    backgroundColor: '#444',
-    borderRadius: 2,
-  },
-  fill: {
-    position: 'absolute',
-    left: 0,
-    height: 4,
-    backgroundColor: '#0a7ea4',
-    borderRadius: 2,
-  },
-  thumb: {
-    position: 'absolute',
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: '#fff',
-    top: 3,
-    marginLeft: -7,
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 12,
+      paddingTop: 8,
+      paddingBottom: 4,
+      gap: 8,
+    },
+    time: {
+      color: colors.onVideoBody,
+      fontSize: 11,
+      minWidth: 38,
+      textAlign: 'center',
+    },
+    track: {
+      flex: 1,
+      height: 20,
+      position: 'relative',
+      justifyContent: 'center',
+    },
+    rail: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      height: 4,
+      backgroundColor: colors.videoRail,
+      borderRadius: 2,
+    },
+    fill: {
+      position: 'absolute',
+      left: 0,
+      height: 4,
+      backgroundColor: colors.videoAccent,
+      borderRadius: 2,
+    },
+    thumb: {
+      position: 'absolute',
+      width: 14,
+      height: 14,
+      borderRadius: 7,
+      backgroundColor: colors.onVideo,
+      top: 3,
+      marginLeft: -7,
+    },
+  });

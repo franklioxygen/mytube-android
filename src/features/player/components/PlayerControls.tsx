@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useThemedStyles, type AppColors } from '../../../app/theme';
 import type { Player } from '../hooks/usePlayer';
 import { ControlButton } from './ControlButton';
 import { ProgressSlider } from './ProgressSlider';
@@ -25,6 +26,7 @@ export function PlayerControls({
   onOpenSpeed: () => void;
 }) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
   const { isPaused, isFullscreen, playbackRate } = player;
   return (
     <View style={styles.bar}>
@@ -83,30 +85,31 @@ export function PlayerControls({
   );
 }
 
-const styles = StyleSheet.create({
-  bar: {
-    backgroundColor: '#111',
-    paddingBottom: 8,
-  },
-  progressRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 4,
-  },
-  sliderWrap: {
-    flex: 1,
-  },
-  seekRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 4,
-    paddingHorizontal: 4,
-    gap: 8,
-  },
-  speedText: {
-    color: '#fff',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    bar: {
+      backgroundColor: colors.videoControls,
+      paddingBottom: 8,
+    },
+    progressRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 4,
+    },
+    sliderWrap: {
+      flex: 1,
+    },
+    seekRow: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingVertical: 4,
+      paddingHorizontal: 4,
+      gap: 8,
+    },
+    speedText: {
+      color: colors.onVideo,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+  });

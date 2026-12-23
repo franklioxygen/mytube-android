@@ -11,6 +11,7 @@ import Video, { SelectedTrackType, TextTrackType } from 'react-native-video';
 import type { TextTracks } from 'react-native-video';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
 import { toAbsoluteUrl } from '../../../core/utils/mediaUrl';
 import type { Video as VideoModel } from '../../../types';
 import type { Player } from '../hooks/usePlayer';
@@ -32,6 +33,8 @@ export function PlayerSurface({
   style: StyleProp<ViewStyle>;
 }) {
   const { t } = useTranslation();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const { isPaused, playbackError, subtitlesEnabled } = player;
 
   const textTracks = useMemo(
@@ -113,13 +116,13 @@ export function PlayerSurface({
         </View>
       ) : isPaused ? (
         <View style={styles.indicator} pointerEvents="none">
-          <MaterialIcons name="play-arrow" size={72} color="rgba(255,255,255,0.7)" />
+          <MaterialIcons name="play-arrow" size={72} color={colors.onVideoSoft} />
         </View>
       ) : player.isBuffering ? (
         <View style={styles.indicator} pointerEvents="none">
           <ActivityIndicator
             size="large"
-            color="#fff"
+            color={colors.onVideo}
             accessibilityLabel={t('player:buffering')}
           />
         </View>
@@ -128,46 +131,47 @@ export function PlayerSurface({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    width: '100%',
-    aspectRatio: 16 / 9,
-    backgroundColor: '#000',
-  },
-  video: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#000',
-  },
-  indicator: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  error: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 24,
-    backgroundColor: 'rgba(0,0,0,0.8)',
-  },
-  errorText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  errorDetail: {
-    color: '#aaa',
-    fontSize: 12,
-    textAlign: 'center',
-  },
-  placeholder: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  placeholderText: {
-    color: '#666',
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    container: {
+      width: '100%',
+      aspectRatio: 16 / 9,
+      backgroundColor: colors.videoBackground,
+    },
+    video: {
+      width: '100%',
+      height: '100%',
+      backgroundColor: colors.videoBackground,
+    },
+    indicator: {
+      ...StyleSheet.absoluteFillObject,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    error: {
+      ...StyleSheet.absoluteFillObject,
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 24,
+      backgroundColor: colors.videoScrim,
+    },
+    errorText: {
+      color: colors.onVideo,
+      fontSize: 14,
+      fontWeight: '600',
+      textAlign: 'center',
+    },
+    errorDetail: {
+      color: colors.onVideoSecondary,
+      fontSize: 12,
+      textAlign: 'center',
+    },
+    placeholder: {
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    placeholderText: {
+      color: colors.onVideoSubtle,
+    },
+  });

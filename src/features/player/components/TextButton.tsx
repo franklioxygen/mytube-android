@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { useThemedStyles, type AppColors } from '../../../app/theme';
 
 /** The grey button of the player's error states. */
 export function TextButton({
@@ -11,6 +12,7 @@ export function TextButton({
   onPress: () => void;
   disabled?: boolean;
 }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <TouchableOpacity
       style={styles.button}
@@ -23,15 +25,16 @@ export function TextButton({
   );
 }
 
-const styles = StyleSheet.create({
-  button: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    backgroundColor: '#333',
-    borderRadius: 8,
-  },
-  label: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    button: {
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      backgroundColor: colors.control,
+      borderRadius: 8,
+    },
+    label: {
+      color: colors.text,
+      fontWeight: '600',
+    },
+  });

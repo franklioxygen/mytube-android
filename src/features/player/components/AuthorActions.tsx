@@ -4,6 +4,7 @@ import type { ShareContent } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import { useSnackbar } from '../../../app/providers';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
 import { getAuthorAvatarUrl } from '../../../core/utils/mediaUrl';
 import type { Video } from '../../../types';
 import { formatDate, getSourceUrl } from '../utils/playback';
@@ -33,6 +34,7 @@ export function AuthorActions({
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
   const { showError } = useSnackbar();
   const { author } = video;
   const avatarUrl = getAuthorAvatarUrl(video);
@@ -118,6 +120,8 @@ function ActionButton({
   onPress: () => void;
   danger?: boolean;
 }) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <TouchableOpacity
       style={[styles.actionButton, danger && styles.actionButtonDanger]}
@@ -126,74 +130,75 @@ function ActionButton({
       onPress={onPress}
       accessibilityLabel={label}
     >
-      <MaterialIcons name={icon} size={18} color="#aaa" />
+      <MaterialIcons name={icon} size={18} color={colors.textSecondary} />
     </TouchableOpacity>
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    gap: 12,
-  },
-  authorBlock: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minWidth: 0,
-  },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#0a7ea4',
-    overflow: 'hidden',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarImage: {
-    width: 40,
-    height: 40,
-  },
-  avatarInitial: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  authorTextBlock: {
-    flex: 1,
-    minWidth: 0,
-  },
-  authorName: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  authorDate: {
-    color: '#888',
-    fontSize: 12,
-    marginTop: 1,
-  },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  actionButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#444',
-    backgroundColor: 'transparent',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  actionButtonDanger: {
-    borderColor: '#5a2222',
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      gap: 12,
+    },
+    authorBlock: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      minWidth: 0,
+    },
+    avatar: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: colors.primary,
+      overflow: 'hidden',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    avatarImage: {
+      width: 40,
+      height: 40,
+    },
+    avatarInitial: {
+      color: colors.onPrimary,
+      fontSize: 18,
+      fontWeight: '700',
+    },
+    authorTextBlock: {
+      flex: 1,
+      minWidth: 0,
+    },
+    authorName: {
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    authorDate: {
+      color: colors.textMuted,
+      fontSize: 12,
+      marginTop: 1,
+    },
+    actions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    actionButton: {
+      width: 34,
+      height: 34,
+      borderRadius: 6,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.borderStrong,
+      backgroundColor: 'transparent',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    actionButtonDanger: {
+      borderColor: colors.dangerBorder,
+    },
+  });

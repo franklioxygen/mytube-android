@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
 import type { Video } from '../../../types';
 import type { ClampedText } from '../hooks/useClampedText';
 
@@ -22,6 +23,8 @@ export function VideoHeader({
   onRate: ((rating: number) => void) | undefined;
 }) {
   const { t } = useTranslation();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const { clamped, expanded } = titleClamp;
   return (
     <View style={styles.section}>
@@ -46,7 +49,7 @@ export function VideoHeader({
           <MaterialIcons
             name={expanded ? 'expand-less' : 'expand-more'}
             size={22}
-            color="#aaa"
+            color={colors.textSecondary}
             style={styles.titleChevron}
           />
         )}
@@ -79,13 +82,15 @@ function RatingStars({
   onRate: ((rating: number) => void) | undefined;
 }) {
   const { t } = useTranslation();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   const stars = STARS.map(n => {
     const filled = rating != null && n <= rating;
     const icon = (
       <MaterialIcons
         name={filled ? 'star' : 'star-border'}
         size={22}
-        color={filled ? '#f5c518' : '#666'}
+        color={filled ? colors.rating : colors.iconInactive}
       />
     );
     return onRate != null ? (
@@ -120,58 +125,59 @@ function RatingStars({
   );
 }
 
-const styles = StyleSheet.create({
-  section: {
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 8,
-  },
-  titleTextWrap: {
-    flex: 1,
-  },
-  title: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '700',
-    lineHeight: 24,
-  },
-  titleHidden: {
-    position: 'absolute',
-    opacity: 0,
-    zIndex: -1,
-    marginBottom: 0,
-  },
-  titleChevron: {
-    marginLeft: 6,
-    marginTop: 1,
-  },
-  ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  starsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  starButton: {
-    paddingHorizontal: 5,
-    paddingVertical: 2,
-  },
-  ratingHint: {
-    color: '#888',
-    fontSize: 12,
-    marginLeft: 8,
-  },
-  ratingSpacer: {
-    flex: 1,
-  },
-  viewCountText: {
-    color: '#888',
-    fontSize: 13,
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    section: {
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      marginBottom: 8,
+    },
+    titleTextWrap: {
+      flex: 1,
+    },
+    title: {
+      color: colors.text,
+      fontSize: 18,
+      fontWeight: '700',
+      lineHeight: 24,
+    },
+    titleHidden: {
+      position: 'absolute',
+      opacity: 0,
+      zIndex: -1,
+      marginBottom: 0,
+    },
+    titleChevron: {
+      marginLeft: 6,
+      marginTop: 1,
+    },
+    ratingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: 4,
+    },
+    starsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    starButton: {
+      paddingHorizontal: 5,
+      paddingVertical: 2,
+    },
+    ratingHint: {
+      color: colors.textMuted,
+      fontSize: 12,
+      marginLeft: 8,
+    },
+    ratingSpacer: {
+      flex: 1,
+    },
+    viewCountText: {
+      color: colors.textMuted,
+      fontSize: 13,
+    },
+  });

@@ -15,7 +15,8 @@ import {
   initialWindowMetrics,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { tagStyles } from './tagStyles';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
+import { makeTagStyles } from './tagStyles';
 
 const CLOSE_HIT_SLOP = 12;
 const SHEET_PADDING = 20;
@@ -53,6 +54,9 @@ function SheetContent({
   onChangeInput,
 }: TagsSheetProps & { input: string; onChangeInput: (text: string) => void }) {
   const { t } = useTranslation();
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
+  const tagStyles = useThemedStyles(makeTagStyles);
   const { bottom } = useSafeAreaInsets();
   const suggestions = useMemo(
     () =>
@@ -83,7 +87,7 @@ function SheetContent({
             accessibilityRole="button"
             accessibilityLabel={t('player:close')}
           >
-            <MaterialIcons name="close" size={22} color="#aaa" />
+            <MaterialIcons name="close" size={22} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
 
@@ -103,7 +107,12 @@ function SheetContent({
                   accessibilityLabel={t('player:removeTag', { name: tag })}
                 >
                   <Text style={tagStyles.chipText}>{tag}</Text>
-                  <MaterialIcons name="close" size={12} color="#aaa" style={styles.removeIcon} />
+                  <MaterialIcons
+                    name="close"
+                    size={12}
+                    color={colors.textSecondary}
+                    style={styles.removeIcon}
+                  />
                 </TouchableOpacity>
               ))}
             </View>
@@ -116,7 +125,7 @@ function SheetContent({
             value={input}
             onChangeText={onChangeInput}
             placeholder={t('player:tagPlaceholder')}
-            placeholderTextColor="#666"
+            placeholderTextColor={colors.textSubtle}
             returnKeyType="done"
             onSubmitEditing={() => add(input)}
             autoCorrect={false}
@@ -130,7 +139,11 @@ function SheetContent({
             accessibilityRole="button"
             accessibilityLabel={t('player:addTag')}
           >
-            <MaterialIcons name="add" size={22} color={input.trim() ? '#0a7ea4' : '#555'} />
+            <MaterialIcons
+              name="add"
+              size={22}
+              color={input.trim() ? colors.accent : colors.textFaint}
+            />
           </TouchableOpacity>
         </View>
 
@@ -155,87 +168,88 @@ function SheetContent({
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: '#222',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    padding: SHEET_PADDING,
-    maxHeight: '70%',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  title: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  currentSection: {
-    marginBottom: 14,
-  },
-  suggestions: {
-    marginTop: 12,
-  },
-  sectionLabel: {
-    color: '#888',
-    fontSize: 11,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginBottom: 8,
-  },
-  empty: {
-    color: '#555',
-    fontSize: 13,
-    fontStyle: 'italic',
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#2a3a4a',
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  removeIcon: {
-    marginLeft: 3,
-  },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#333',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    marginBottom: 4,
-  },
-  input: {
-    flex: 1,
-    color: '#fff',
-    fontSize: 14,
-    paddingVertical: 10,
-  },
-  addButton: {
-    padding: 4,
-  },
-  suggestionChip: {
-    backgroundColor: '#333',
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#555',
-  },
-  suggestionText: {
-    color: '#ccc',
-    fontSize: 12,
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    overlay: {
+      flex: 1,
+      backgroundColor: colors.scrim,
+      justifyContent: 'flex-end',
+    },
+    sheet: {
+      backgroundColor: colors.surfacePanel,
+      borderTopLeftRadius: 16,
+      borderTopRightRadius: 16,
+      padding: SHEET_PADDING,
+      maxHeight: '70%',
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 16,
+    },
+    title: {
+      color: colors.text,
+      fontSize: 18,
+      fontWeight: '700',
+    },
+    currentSection: {
+      marginBottom: 14,
+    },
+    suggestions: {
+      marginTop: 12,
+    },
+    sectionLabel: {
+      color: colors.textMuted,
+      fontSize: 11,
+      fontWeight: '600',
+      textTransform: 'uppercase',
+      letterSpacing: 0.6,
+      marginBottom: 8,
+    },
+    empty: {
+      color: colors.textFaint,
+      fontSize: 13,
+      fontStyle: 'italic',
+    },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.tag,
+      borderRadius: 12,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+    },
+    removeIcon: {
+      marginLeft: 3,
+    },
+    inputRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.control,
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      marginBottom: 4,
+    },
+    input: {
+      flex: 1,
+      color: colors.text,
+      fontSize: 14,
+      paddingVertical: 10,
+    },
+    addButton: {
+      padding: 4,
+    },
+    suggestionChip: {
+      backgroundColor: colors.control,
+      borderRadius: 12,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.borderStrongest,
+    },
+    suggestionText: {
+      color: colors.textBody,
+      fontSize: 12,
+    },
+  });

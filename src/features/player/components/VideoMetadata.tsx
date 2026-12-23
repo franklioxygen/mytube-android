@@ -3,6 +3,7 @@ import { Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import { useSnackbar } from '../../../app/providers';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
 import type { Video } from '../../../types';
 import { useAuthorChannelUrl } from '../hooks/useVideoDetail';
 import { formatDate, getSourceUrl, isHttpUrl } from '../utils/playback';
@@ -18,6 +19,7 @@ export function VideoMetadata({
   resolution: string | null;
 }) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
   const { showError } = useSnackbar();
   const authorChannelUrl = useAuthorChannelUrl(video.sourceUrl);
   const sourceUrl = getSourceUrl(video);
@@ -78,46 +80,51 @@ function MetaLink({
   label: string;
   onPress: () => void;
 }) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <TouchableOpacity style={styles.item} onPress={onPress}>
-      <MaterialIcons name={icon} size={14} color="#0a7ea4" />
+      <MaterialIcons name={icon} size={14} color={colors.accent} />
       <Text style={styles.linkText}>{label}</Text>
     </TouchableOpacity>
   );
 }
 
 function MetaFact({ icon, text }: { icon: string; text: string }) {
+  const { colors } = useAppTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.item}>
-      <MaterialIcons name={icon} size={14} color="#888" />
+      <MaterialIcons name={icon} size={14} color={colors.textMuted} />
       <Text style={styles.factText}>{text}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    columnGap: 16,
-    rowGap: 8,
-    backgroundColor: '#222',
-  },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  linkText: {
-    color: '#0a7ea4',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  factText: {
-    color: '#aaa',
-    fontSize: 13,
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    bar: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      columnGap: 16,
+      rowGap: 8,
+      backgroundColor: colors.surfacePanel,
+    },
+    item: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    linkText: {
+      color: colors.accent,
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    factText: {
+      color: colors.textSecondary,
+      fontSize: 13,
+    },
+  });

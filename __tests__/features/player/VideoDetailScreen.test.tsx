@@ -3,6 +3,8 @@ import { AppState, Linking, Share, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { i18n } from '../../../src/app/i18n';
+import { AppThemeProvider } from '../../../src/app/theme';
+import { palettes } from '../../../src/app/theme/colors';
 import { VideoDetailScreen } from '../../../src/features/player/screens/VideoDetailScreen';
 import { setRuntimeApiBaseUrl } from '../../../src/core/api/runtimeBaseUrl';
 import { AddToCollectionDialog } from '../../../src/features/player/components/AddToCollectionDialog';
@@ -404,6 +406,16 @@ test('failed comments are reported', async () => {
   await act(async () => { fireEvent.press(screen.getByText('Show Comments')); });
   expect(mockSnackbar.showError).toHaveBeenCalledWith('Failed to load comments.');
   expect(screen.getByText('Show Comments')).toBeTruthy();
+});
+
+test('in light mode the page is light and the player controls stay the same', async () => {
+  const { light, dark } = palettes;
+  render(<AppThemeProvider mode="light">{element()}</AppThemeProvider>);
+  await settle(10);
+  const colorOf = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style).color;
+  expect(colorOf('Latest Comments')).toBe(light.text);
+  expect(colorOf('1×')).toBe(dark.onVideo);
+  expect(StyleSheet.flatten(player().props.style).backgroundColor).toBe(dark.videoBackground);
 });
 
 test('messages of the rating and tags writers follow a language change', async () => {
