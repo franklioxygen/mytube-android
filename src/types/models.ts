@@ -55,22 +55,46 @@ export interface Collection {
   updatedAt?: string;
 }
 
-export type DownloadQueueStatus = 'active' | 'queued' | string;
-export type DownloadHistoryStatus = 'success' | 'failed' | 'skipped' | 'deleted' | string;
+export type DownloadHistoryStatus =
+  | 'success'
+  | 'failed'
+  | 'partial'
+  | 'skipped'
+  | 'deleted'
+  | 'pending_retry'
+  | string;
 
+/** Active or queued download (GET /api/download-status). */
 export interface DownloadInfo {
   id: string;
   title?: string;
-  status?: DownloadQueueStatus | DownloadHistoryStatus;
+  author?: string;
+  /** Epoch milliseconds. */
   timestamp?: number;
-  createdAt?: number;
-  updatedAt?: number;
+  /** Percent, 0-100. */
   progress?: number;
   speed?: string;
   totalSize?: string;
   downloadedSize?: string;
   filename?: string;
+  sourceUrl?: string;
+  type?: string;
+  [key: string]: unknown;
+}
+
+/** Finished download (GET /api/downloads/history). */
+export interface DownloadHistoryItem {
+  id: string;
+  title?: string;
+  author?: string;
+  status?: DownloadHistoryStatus;
+  /** Epoch milliseconds. */
+  finishedAt?: number;
+  /** Error text, or a JSON note when a download was saved with gaps. */
   error?: string;
+  sourceUrl?: string;
+  totalSize?: string;
+  videoId?: string;
   [key: string]: unknown;
 }
 
@@ -82,14 +106,16 @@ export interface DownloadStatusResponse {
 /** Subscription DTO (GET /api/subscriptions). */
 export interface Subscription {
   id: string;
+  author?: string;
   authorUrl?: string;
-  playlistUrl?: string;
-  url: string;
+  /** Check interval in minutes. */
   interval?: number;
-  authorName?: string;
-  paused?: number | boolean;
-  lastCheckTime?: number;
-  totalVideos?: number;
+  /** Epoch milliseconds; null until the first check. */
+  lastCheck?: number | null;
+  downloadCount?: number | null;
+  platform?: string | null;
+  /** 0 = active, 1 = paused. */
+  paused?: number | null;
   [key: string]: unknown;
 }
 
@@ -109,12 +135,15 @@ export interface SubscriptionTask {
   platform?: string;
   playlistName?: string;
   status?: SubscriptionTaskStatus;
-  progress?: number;
+  totalVideos?: number;
+  currentVideoIndex?: number;
   failedCount?: number;
   downloadedCount?: number;
   skippedCount?: number;
+  /** Error text, or JSON when planning failed; see planningError. */
   error?: string;
-  startedAt?: number;
+  planningError?: { message: string };
+  createdAt?: number;
   updatedAt?: number;
   [key: string]: unknown;
 }
@@ -183,7 +212,7 @@ export interface Settings {
   showYoutubeSearch?: boolean;
   cloudflaredTunnelEnabled?: boolean;
   cloudflaredToken?: string;
-  autoPlayVideo?: boolean;
+  defaultAutoPlay?: boolean;
   tags?: string[];
   [key: string]: unknown;
 }

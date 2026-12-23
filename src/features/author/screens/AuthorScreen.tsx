@@ -51,8 +51,9 @@ export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
 
   const {
     data: videos = [],
-    isLoading: loading,
+    isPending: loading,
     isRefetching: refreshing,
+    isLoadingError,
     error,
     refetch,
   } = useQuery({
@@ -81,7 +82,8 @@ export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
 
   const onAuthorSelect = useCallback(
     (name: string) => {
-      navigation.navigate('Author', { authorName: name });
+      // navigate() would reuse this route, so Back would skip the author list.
+      navigation.push('Author', { authorName: name });
     },
     [navigation]
   );
@@ -132,7 +134,7 @@ export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
     [onVideoPress, isGrid]
   );
 
-  if (loading && videos.length === 0) {
+  if (loading) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" />
@@ -143,7 +145,7 @@ export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
     );
   }
 
-  if (errorMessage != null && videos.length === 0) {
+  if (isLoadingError) {
     return (
       <View style={styles.centered}>
         <Text style={styles.errorText}>{errorMessage}</Text>
@@ -154,14 +156,14 @@ export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
     );
   }
 
+  const refreshErrorBox =
+    errorMessage != null ? (
+      <View style={styles.errorBox}>
+        <Text style={styles.errorBoxText}>Could not refresh: {errorMessage}</Text>
+      </View>
+    ) : null;
+
   if (isAuthorListMode) {
-    if (authors.length === 0) {
-      return (
-        <View style={styles.centered}>
-          <Text style={styles.emptyText}>No authors found.</Text>
-        </View>
-      );
-    }
     return (
       <View style={styles.container}>
         <FlatList
@@ -169,17 +171,15 @@ export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
           renderItem={renderAuthorItem}
           keyExtractor={item => item}
           contentContainerStyle={styles.list}
+          ListHeaderComponent={refreshErrorBox}
+          ListEmptyComponent={
+            <View style={styles.centered}>
+              <Text style={styles.emptyText}>No authors found.</Text>
+            </View>
+          }
           refreshing={refreshing}
           onRefresh={() => refetch()}
         />
-      </View>
-    );
-  }
-
-  if (videosByAuthor.length === 0) {
-    return (
-      <View style={styles.centered}>
-        <Text style={styles.emptyText}>No videos for this author.</Text>
       </View>
     );
   }
@@ -193,6 +193,12 @@ export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
         renderItem={renderVideoItem}
         keyExtractor={item => item.id}
         contentContainerStyle={styles.list}
+        ListHeaderComponent={refreshErrorBox}
+        ListEmptyComponent={
+          <View style={styles.centered}>
+            <Text style={styles.emptyText}>No videos for this author.</Text>
+          </View>
+        }
         columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}
         refreshing={refreshing}
         onRefresh={() => refetch()}
@@ -222,6 +228,16 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 16,
   },
+  errorBox: {
+    backgroundColor: '#332222',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 12,
+  },
+  errorBoxText: {
+    color: '#ff8b8b',
+    fontSize: 13,
+  },
   retryButton: {
     paddingHorizontal: 24,
     paddingVertical: 12,
@@ -239,6 +255,7 @@ const styles = StyleSheet.create({
   list: {
     padding: 16,
     paddingBottom: 32,
+    flexGrow: 1,
   },
   columnWrapper: {
     justifyContent: 'space-between',

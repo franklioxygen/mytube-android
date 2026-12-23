@@ -1,6 +1,6 @@
 /**
  * Settings and about: SettingsRepository + React Query, logout.
- * Admin can edit full settings; visitor can edit Cloudflare tunnel keys only.
+ * Only admins can edit settings; visitors see them read-only.
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -12,6 +12,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
+  Alert,
   Linking,
   TextInput,
   Modal,
@@ -21,7 +22,7 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { SettingsRepository, settingsQueryKeys } from '../../../core/repositories';
 import { useAuth } from '../../../core/auth/AuthContext';
-import { canEditSettings, canMutate } from '../../../core/utils/roleGate';
+import { canMutate } from '../../../core/utils/roleGate';
 import { useSnackbar, useLanguage } from '../../../app/providers';
 import {
   SUPPORTED_LOCALE_CODES,
@@ -32,6 +33,11 @@ import {
 import type { Settings } from '../../../types';
 
 type ThemeValue = 'light' | 'dark' | 'system';
+
+/** `releaseUrl` comes from the server: never let it launch another scheme. */
+function isHttpUrl(url: unknown): url is string {
+  return typeof url === 'string' && /^https?:\/\//i.test(url);
+}
 
 interface SettingsScreenProps {
   onLogout: () => void;
@@ -46,13 +52,7 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
   const { show, showError } = useSnackbar();
   const { width } = useWindowDimensions();
   const isTablet = width >= 600;
-  const canEditGeneralSettings = canMutate(role, loginRequired);
-  const canEditCloudflareSettings = canEditSettings(
-    role,
-    ['cloudflaredTunnelEnabled'],
-    loginRequired
-  );
-  const canEditAnySettings = canEditGeneralSettings || canEditCloudflareSettings;
+  const canEdit = canMutate(role, loginRequired);
 
   const [editWebsiteName, setEditWebsiteName] = useState('');
   const [editAutoPlayVideo, setEditAutoPlayVideo] = useState(false);
@@ -64,7 +64,7 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
   );
   const [languagePickerVisible, setLanguagePickerVisible] = useState(false);
 
-  const selectedLanguageCode = canEditGeneralSettings
+  const selectedLanguageCode = canEdit
     ? editLanguage
     : normalizeLocaleCode(language);
   const currentLocaleLabel = t(LOCALE_LABEL_KEYS[selectedLanguageCode]);
@@ -100,7 +100,7 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
   useEffect(() => {
     if (settings != null) {
       setEditWebsiteName(settings.websiteName ?? '');
-      setEditAutoPlayVideo(Boolean(settings.autoPlayVideo));
+      setEditAutoPlayVideo(Boolean(settings.defaultAutoPlay));
       const nextTheme = settings.theme ?? 'system';
       setEditTheme(
         nextTheme === 'light' || nextTheme === 'dark' || nextTheme === 'system'
@@ -117,54 +117,49 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
 
   const changedPayload = useMemo(() => {
     const payload: Partial<Settings> = {};
-    if (settings == null) return payload;
+    if (settings == null || !canEdit) return payload;
 
-    if (canEditGeneralSettings) {
-      const websiteName = editWebsiteName.trim().slice(0, 15);
-      if (websiteName !== (settings.websiteName ?? '')) {
-        payload.websiteName = websiteName;
-      }
-
-      const currentAutoPlay = Boolean(settings.autoPlayVideo);
-      if (editAutoPlayVideo !== currentAutoPlay) {
-        payload.autoPlayVideo = editAutoPlayVideo;
-      }
-
-      const currentTheme = (
-        settings.theme === 'light' || settings.theme === 'dark' || settings.theme === 'system'
-          ? settings.theme
-          : 'system'
-      ) as ThemeValue;
-      if (editTheme !== currentTheme) {
-        payload.theme = editTheme;
-      }
-
-      const currentLanguage = normalizeLocaleCode(
-        settings.language,
-        normalizeLocaleCode(language)
-      );
-      if (editLanguage !== currentLanguage) {
-        payload.language = editLanguage;
-      }
+    const websiteName = editWebsiteName.trim().slice(0, 15);
+    if (websiteName !== (settings.websiteName ?? '')) {
+      payload.websiteName = websiteName;
     }
 
-    if (canEditCloudflareSettings) {
-      if (editCloudflaredTunnelEnabled !== Boolean(settings.cloudflaredTunnelEnabled)) {
-        payload.cloudflaredTunnelEnabled = editCloudflaredTunnelEnabled;
-      }
+    const currentAutoPlay = Boolean(settings.defaultAutoPlay);
+    if (editAutoPlayVideo !== currentAutoPlay) {
+      payload.defaultAutoPlay = editAutoPlayVideo;
+    }
 
-      const currentCloudflaredToken =
-        typeof settings.cloudflaredToken === 'string' ? settings.cloudflaredToken : '';
-      if (editCloudflaredToken !== currentCloudflaredToken) {
-        payload.cloudflaredToken = editCloudflaredToken;
-      }
+    const currentTheme = (
+      settings.theme === 'light' || settings.theme === 'dark' || settings.theme === 'system'
+        ? settings.theme
+        : 'system'
+    ) as ThemeValue;
+    if (editTheme !== currentTheme) {
+      payload.theme = editTheme;
+    }
+
+    const currentLanguage = normalizeLocaleCode(
+      settings.language,
+      normalizeLocaleCode(language)
+    );
+    if (editLanguage !== currentLanguage) {
+      payload.language = editLanguage;
+    }
+
+    if (editCloudflaredTunnelEnabled !== Boolean(settings.cloudflaredTunnelEnabled)) {
+      payload.cloudflaredTunnelEnabled = editCloudflaredTunnelEnabled;
+    }
+
+    const currentCloudflaredToken =
+      typeof settings.cloudflaredToken === 'string' ? settings.cloudflaredToken : '';
+    if (editCloudflaredToken !== currentCloudflaredToken) {
+      payload.cloudflaredToken = editCloudflaredToken;
     }
 
     return payload;
   }, [
     settings,
-    canEditGeneralSettings,
-    canEditCloudflareSettings,
+    canEdit,
     editWebsiteName,
     editAutoPlayVideo,
     editTheme,
@@ -174,12 +169,18 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
     editCloudflaredToken,
   ]);
 
-  const changedKeys = useMemo(() => Object.keys(changedPayload), [changedPayload]);
+  const hasChanges = Object.keys(changedPayload).length > 0;
 
   const updateMutation = useMutation({
     mutationFn: (payload: Partial<Settings>) =>
       SettingsRepository.updateSettings(payload),
-    onSuccess: (_response, payload) => {
+    onSuccess: (response, payload) => {
+      // LanguageProvider follows the cached settings, so the cache must hold the
+      // new language before the UI switches. The PATCH response omits some GET
+      // fields; keep those from the cache.
+      queryClient.setQueryData<Settings>(settingsQueryKeys.settings, previous =>
+        previous && { ...previous, ...payload, ...response.settings }
+      );
       if (typeof payload.language === 'string') {
         setLanguage(payload.language);
       }
@@ -201,20 +202,30 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
     onLogout();
   }, [logout, onLogout]);
 
-  const handleSave = useCallback(() => {
-    if (changedKeys.length === 0) return;
-    if (!canEditSettings(role, changedKeys, loginRequired)) {
-      showError('Your role cannot update these settings.');
-      return;
-    }
-    updateMutation.mutate(changedPayload);
-  }, [changedKeys, changedPayload, role, loginRequired, showError, updateMutation]);
+  const handleChangeBackendUrl = useCallback(() => {
+    Alert.alert(
+      'Change backend URL?',
+      'This signs you out and removes the saved server address from this device.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Change', style: 'destructive', onPress: onChangeBackendUrl },
+      ]
+    );
+  }, [onChangeBackendUrl]);
 
-  const canSave =
-    canEditAnySettings &&
-    changedKeys.length > 0 &&
-    canEditSettings(role, changedKeys, loginRequired) &&
-    !updateMutation.isPending;
+  const handleOpenRelease = useCallback(
+    (url: string) => {
+      Linking.openURL(url).catch(() => showError('Could not open the release page.'));
+    },
+    [showError]
+  );
+
+  const handleSave = useCallback(() => {
+    if (!hasChanges) return;
+    updateMutation.mutate(changedPayload);
+  }, [hasChanges, changedPayload, updateMutation]);
+
+  const canSave = hasChanges && !updateMutation.isPending;
 
   if (loading && !settings && !version) {
     return (
@@ -253,7 +264,7 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
             {onChangeBackendUrl != null && (
               <TouchableOpacity
                 style={[styles.button, styles.buttonDanger]}
-                onPress={onChangeBackendUrl}
+                onPress={handleChangeBackendUrl}
               >
                 <Text style={styles.buttonText}>Change backend URL</Text>
               </TouchableOpacity>
@@ -262,7 +273,7 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
 
           <View style={[styles.section, halfCard]}>
             <Text style={styles.sectionTitle}>{t('language')}</Text>
-            {canEditGeneralSettings ? (
+            {canEdit ? (
               <TouchableOpacity
                 style={styles.languageRow}
                 onPress={() => setLanguagePickerVisible(true)}
@@ -282,7 +293,7 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
           {settings != null && (
             <View style={[styles.section, fullCard]}>
               <Text style={styles.sectionTitle}>{t('settings')}</Text>
-              {canEditGeneralSettings ? (
+              {canEdit ? (
                 <>
                   <Text style={styles.label}>Website name</Text>
                   <TextInput
@@ -344,7 +355,7 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
                 </>
               )}
 
-              {canEditCloudflareSettings && (
+              {canEdit && (
                 <>
                   <Text style={styles.subsectionTitle}>Cloudflare tunnel</Text>
                   <View style={styles.toggleRow}>
@@ -374,13 +385,15 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
                     onChangeText={setEditCloudflaredToken}
                     placeholder="Cloudflared token"
                     placeholderTextColor="#888"
+                    secureTextEntry
+                    autoComplete="off"
                     autoCapitalize="none"
                     autoCorrect={false}
                   />
                 </>
               )}
 
-              {canEditAnySettings && (
+              {canEdit && (
                 <>
                   {updateMutation.isError && (
                     <Text style={styles.inlineError}>
@@ -411,10 +424,10 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
               <Text style={styles.sectionTitle}>{t('about')}</Text>
               <Text style={styles.row}>Current: {version.currentVersion}</Text>
               <Text style={styles.row}>Latest: {version.latestVersion}</Text>
-              {version.hasUpdate && version.releaseUrl && (
+              {version.hasUpdate && isHttpUrl(version.releaseUrl) && (
                 <TouchableOpacity
                   style={styles.linkButton}
-                  onPress={() => Linking.openURL(version.releaseUrl)}
+                  onPress={() => handleOpenRelease(version.releaseUrl)}
                 >
                   <Text style={styles.linkText}>Open release</Text>
                 </TouchableOpacity>
@@ -425,7 +438,7 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
       </View>
 
       <Modal
-        visible={languagePickerVisible && canEditGeneralSettings}
+        visible={languagePickerVisible && canEdit}
         transparent
         animationType="fade"
         onRequestClose={() => setLanguagePickerVisible(false)}

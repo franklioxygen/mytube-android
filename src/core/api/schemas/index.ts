@@ -65,7 +65,7 @@ export const SettingsSchema = z
     showYoutubeSearch: z.boolean().optional(),
     cloudflaredTunnelEnabled: z.boolean().optional(),
     cloudflaredToken: z.string().optional(),
-    autoPlayVideo: z.boolean().optional(),
+    defaultAutoPlay: z.boolean().optional(),
     tags: z.array(z.string()).optional(),
   })
   .passthrough();

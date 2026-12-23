@@ -3,12 +3,12 @@
  */
 
 import { apiGet } from '../client';
-import type { DownloadInfo, DownloadStatusResponse } from '../../../types';
+import type { DownloadHistoryItem, DownloadStatusResponse } from '../../../types';
 
 export function getDownloadStatus(): Promise<DownloadStatusResponse> {
   return apiGet<DownloadStatusResponse>('/download-status');
 }
 
-export function getDownloadHistory(): Promise<DownloadInfo[]> {
-  return apiGet<DownloadInfo[]>('/downloads/history');
+export function getDownloadHistory(): Promise<DownloadHistoryItem[]> {
+  return apiGet<DownloadHistoryItem[]>('/downloads/history');
 }

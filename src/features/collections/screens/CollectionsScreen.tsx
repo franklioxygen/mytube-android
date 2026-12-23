@@ -2,7 +2,7 @@
  * Collections list. Create, rename, delete for admin. Phase 7.
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -16,7 +16,12 @@ import {
   Pressable,
 } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { CollectionRepository, collectionQueryKeys } from '../../../core/repositories';
+import {
+  CollectionRepository,
+  VideoRepository,
+  collectionQueryKeys,
+  videoQueryKeys,
+} from '../../../core/repositories';
 import { useAuth } from '../../../core/auth/AuthContext';
 import { canMutate } from '../../../core/utils/roleGate';
 import type { AppError } from '../../../core/api/client';
@@ -40,8 +45,9 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
 
   const {
     data: collections = [],
-    isLoading: loading,
+    isPending: loading,
     isRefetching: refreshing,
+    isLoadingError,
     error,
     refetch,
   } = useQuery({
@@ -49,6 +55,25 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
     queryFn: () => CollectionRepository.getCollections(),
     select: list => (Array.isArray(list) ? list : []),
   });
+
+  // Backends before v1.11.32 count hidden videos in a visitor's collections.
+  const { data: visitorVideos } = useQuery({
+    queryKey: videoQueryKeys.all,
+    queryFn: () => VideoRepository.getVideos(),
+    enabled: role === 'visitor',
+  });
+  const visibleVideoIds = useMemo(
+    () =>
+      role === 'visitor' && Array.isArray(visitorVideos)
+        ? new Set(visitorVideos.filter(v => v.visibility !== 0).map(v => v.id))
+        : null,
+    [role, visitorVideos]
+  );
+  const getVideoCount = useCallback(
+    (c: Collection) =>
+      (c.videos ?? []).filter(id => visibleVideoIds == null || visibleVideoIds.has(id)).length,
+    [visibleVideoIds]
+  );
 
   const createMutation = useMutation({
     mutationFn: (name: string) => CollectionRepository.createCollection(name),
@@ -106,14 +131,20 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
       : null;
 
   const canEdit = canMutate(role, loginRequired);
+  const renamingCollectionId = updateMutation.isPending ? updateMutation.variables.id : null;
   const hasMutationInFlight =
     createMutation.isPending || updateMutation.isPending || deleteMutation.isPending;
 
+  // Clears the error left by the previous attempt.
+  const resetCreate = createMutation.reset;
+  const resetUpdate = updateMutation.reset;
+
   const openCreateModal = useCallback(() => {
     if (hasMutationInFlight) return;
+    resetCreate();
     setCreateName('');
     setCreateModalVisible(true);
-  }, [hasMutationInFlight]);
+  }, [hasMutationInFlight, resetCreate]);
 
   const closeCreateModal = useCallback(() => {
     setCreateModalVisible(false);
@@ -129,9 +160,10 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
 
   const openRenameModal = useCallback((c: Collection) => {
     if (hasMutationInFlight) return;
+    resetUpdate();
     setEditCollection(c);
     setRenameName(c.name ?? c.title ?? '');
-  }, [hasMutationInFlight]);
+  }, [hasMutationInFlight, resetUpdate]);
 
   const closeRenameModal = useCallback(() => {
     setEditCollection(null);
@@ -176,7 +208,7 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
             activeOpacity={0.7}
           >
             <Text style={styles.name}>{item.name ?? item.title}</Text>
-            <Text style={styles.meta}>{item.videos?.length ?? 0} videos</Text>
+            <Text style={styles.meta}>{getVideoCount(item)} videos</Text>
           </TouchableOpacity>
           {canEdit && (
             <View style={styles.cardActions}>
@@ -187,7 +219,7 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
                 accessibilityLabel="Rename collection"
               >
                 <Text style={styles.actionBtnText}>
-                  {updateMutation.isPending ? 'Saving…' : 'Edit'}
+                  {renamingCollectionId === item.id ? 'Saving…' : 'Edit'}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -217,13 +249,14 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
       openRenameModal,
       confirmDelete,
       hasMutationInFlight,
-      updateMutation.isPending,
+      getVideoCount,
+      renamingCollectionId,
       deleteMutation.isPending,
       deletingCollectionId,
     ]
   );
 
-  if (loading && collections.length === 0) {
+  if (loading) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" />
@@ -232,7 +265,7 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
     );
   }
 
-  if (errorMessage != null && collections.length === 0) {
+  if (isLoadingError) {
     return (
       <View style={styles.centered}>
         <Text style={styles.errorText}>{errorMessage}</Text>
@@ -264,6 +297,13 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
         refreshing={refreshing}
         onRefresh={() => refetch()}
         renderItem={renderItem}
+        ListHeaderComponent={
+          errorMessage != null ? (
+            <View style={styles.errorBox}>
+              <Text style={styles.errorBoxText}>Could not refresh: {errorMessage}</Text>
+            </View>
+          ) : null
+        }
         ListEmptyComponent={
           <Text style={styles.empty}>No collections yet.</Text>
         }
@@ -379,6 +419,16 @@ const styles = StyleSheet.create({
     color: '#f66',
     textAlign: 'center',
     marginBottom: 16,
+  },
+  errorBox: {
+    backgroundColor: '#332222',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 12,
+  },
+  errorBoxText: {
+    color: '#ff8b8b',
+    fontSize: 13,
   },
   retryButton: {
     paddingHorizontal: 24,

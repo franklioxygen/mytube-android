@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -12,14 +13,27 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { PasswordEnabledSchema } from '../../../core/api/schemas';
+import { unwrap } from '../../../core/api/unwrap';
 import {
   isBlockedCleartextUrl,
   normalizeApiBaseUrl,
 } from '../../../core/utils/env';
 
 const CYAN = '#00d9ff';
+const TEST_TIMEOUT_MS = 8000;
 
 type TestState = 'idle' | 'testing' | 'ok' | 'fail';
+
+/** Any site can answer 200; only MyTube answers with this shape. */
+async function isMyTubeResponse(res: Response): Promise<boolean> {
+  const body = await res.text();
+  try {
+    return PasswordEnabledSchema.safeParse(unwrap(JSON.parse(body))).success;
+  } catch {
+    return false;
+  }
+}
 
 interface BackendUrlSetupScreenProps {
   suggestedUrl: string;
@@ -41,7 +55,16 @@ export function BackendUrlSetupScreen({
   const { width } = useWindowDimensions();
   const isTablet = width >= 600;
 
+  const activeTest = useRef<AbortController | null>(null);
+  const cancelActiveTest = () => {
+    const controller = activeTest.current;
+    activeTest.current = null;
+    controller?.abort();
+  };
+  useEffect(() => cancelActiveTest, []);
+
   const handleInputChange = (value: string) => {
+    cancelActiveTest();
     setInputValue(value);
     setTestState('idle');
     setTestMessage('');
@@ -50,37 +73,66 @@ export function BackendUrlSetupScreen({
   const handleTest = async () => {
     setTouched(true);
     if (!isValid) return;
+    activeTest.current?.abort();
+    const controller = new AbortController();
+    activeTest.current = controller;
     setTestState('testing');
     setTestMessage('');
+
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, TEST_TIMEOUT_MS);
+    let result: { state: TestState; message: string };
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 8000);
+      // Not the shared client: that one always targets the saved backend.
       const res = await fetch(normalized + '/settings/password-enabled', {
         method: 'GET',
         signal: controller.signal,
       });
-      clearTimeout(timeout);
-      if (res.ok || res.status === 401 || res.status === 403) {
-        // 401/403 means the server is reachable but requires auth — that's fine
-        setTestState('ok');
-        setTestMessage('Server reachable!');
+      if (!res.ok) {
+        result = { state: 'fail', message: `Server returned HTTP ${res.status}` };
+      } else if (await isMyTubeResponse(res)) {
+        result = { state: 'ok', message: 'Server reachable!' };
       } else {
-        setTestState('fail');
-        setTestMessage(`Server returned HTTP ${res.status}`);
+        result = {
+          state: 'fail',
+          message: 'This address answered, but not as a MyTube server.',
+        };
       }
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
-      setTestState('fail');
-      setTestMessage(
-        msg.includes('aborted') ? 'Timed out — check the URL and server.' : `Cannot reach server: ${msg}`
-      );
+      const reason = e instanceof Error ? e.message : String(e);
+      result = { state: 'fail', message: `Cannot reach server: ${reason}` };
+    } finally {
+      clearTimeout(timeout);
     }
+
+    // The address was edited or the screen closed: the result is stale.
+    if (activeTest.current !== controller) return;
+    activeTest.current = null;
+    if (timedOut) {
+      result = { state: 'fail', message: 'Timed out — check the URL and server.' };
+    }
+    setTestState(result.state);
+    setTestMessage(result.message);
   };
 
   const handleSave = () => {
     setTouched(true);
     if (!isValid) return;
-    onSave(normalized);
+    if (!normalized.startsWith('http://')) {
+      onSave(normalized);
+      return;
+    }
+    Alert.alert(
+      'Unencrypted connection',
+      'This address uses http://, so your password and sign-in session are sent unencrypted. Others on the network could read them. Continue only if you trust the network between this device and the server, or use https:// instead.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Save anyway', onPress: () => onSave(normalized) },
+      ]
+    );
   };
 
   return (

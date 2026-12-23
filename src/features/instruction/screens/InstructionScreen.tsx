@@ -25,16 +25,17 @@ export function InstructionScreen() {
         MyTube Android lets you browse and play your video library. Use the search bar at the top to
         find videos by title, author, description, or tags.
       </Text>
-      <Text style={styles.subtitle}>Tabs</Text>
+      <Text style={styles.subtitle}>Home</Text>
       <Text style={styles.paragraph}>
-        • Home – list of videos.{'\n'}
+        Use the tabs at the top of the home screen to switch between:{'\n'}
+        • All videos – your whole library.{'\n'}
         • Collections – your saved collections.{'\n'}
-        • Settings – app settings and logout.
+        • History – videos you have watched.
       </Text>
       <Text style={styles.subtitle}>Menu</Text>
       <Text style={styles.paragraph}>
-        Open the menu from the top bar to jump to Manage, Settings, Collections, Authors,
-        and this Instruction screen.
+        Open the menu from the top bar to go to Downloads, Subscriptions, Settings, Collections,
+        Authors, and this Instruction screen. Settings is also where you log out.
       </Text>
       <Text style={styles.subtitle}>Version</Text>
       <Text style={styles.paragraph}>

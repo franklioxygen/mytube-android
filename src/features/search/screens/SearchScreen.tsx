@@ -52,8 +52,9 @@ export function SearchScreen({ route, navigation }: Props) {
 
   const {
     data: videos = [],
-    isLoading: loading,
+    isPending: loading,
     isRefetching: refreshing,
+    isLoadingError,
     error,
     refetch,
   } = useQuery({
@@ -77,7 +78,7 @@ export function SearchScreen({ route, navigation }: Props) {
       ? (error as { message?: string }).message ?? 'Failed to load videos'
       : null;
 
-  if (loading && videos.length === 0) {
+  if (loading) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" />
@@ -86,7 +87,7 @@ export function SearchScreen({ route, navigation }: Props) {
     );
   }
 
-  if (errorMessage != null && results.length === 0) {
+  if (isLoadingError) {
     return (
       <View style={styles.centered}>
         <Text style={styles.errorText}>{errorMessage}</Text>
@@ -113,57 +114,63 @@ export function SearchScreen({ route, navigation }: Props) {
         </Text>
       </View>
 
-      {results.length === 0 ? (
-        <View style={styles.centered}>
-          <Text style={styles.subtitle}>
-            {normalizedQuery ? 'No matches found.' : 'No videos available.'}
-          </Text>
-        </View>
-      ) : (
-        <FlatList
-          key={`search-videos-${numColumns}`}
-          data={results}
-          numColumns={numColumns}
-          keyExtractor={item => item.id}
-          refreshing={refreshing}
-          onRefresh={() => refetch()}
-          contentContainerStyle={styles.list}
-          columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}
-          renderItem={({ item }) => {
-            const thumb = getThumbnailUrl(item);
-            return (
-              <View style={[styles.cardWrap, isGrid && styles.cardWrapGrid]}>
-                <TouchableOpacity
-                  style={styles.card}
-                  onPress={() => navigation.navigate('VideoDetail', { videoId: item.id })}
-                  activeOpacity={0.7}
-                >
-                  {thumb ? (
-                    <Image source={{ uri: thumb }} style={styles.thumb} />
-                  ) : (
-                    <View style={[styles.thumb, styles.thumbPlaceholder]}>
-                      <Text style={styles.thumbPlaceholderText}>No thumb</Text>
-                    </View>
-                  )}
-                  <View style={styles.info}>
-                    <Text style={styles.title} numberOfLines={2}>
-                      {item.title}
-                    </Text>
-                    {item.author != null && (
-                      <Text style={styles.meta} numberOfLines={1}>
-                        {item.author}
-                      </Text>
-                    )}
-                    {item.duration != null && (
-                      <Text style={styles.meta}>{item.duration}</Text>
-                    )}
+      <FlatList
+        key={`search-videos-${numColumns}`}
+        data={results}
+        numColumns={numColumns}
+        keyExtractor={item => item.id}
+        ListHeaderComponent={
+          errorMessage != null ? (
+            <View style={styles.errorBox}>
+              <Text style={styles.errorBoxText}>Could not refresh: {errorMessage}</Text>
+            </View>
+          ) : null
+        }
+        ListEmptyComponent={
+          <View style={styles.centered}>
+            <Text style={styles.subtitle}>
+              {normalizedQuery ? 'No matches found.' : 'No videos available.'}
+            </Text>
+          </View>
+        }
+        refreshing={refreshing}
+        onRefresh={() => refetch()}
+        contentContainerStyle={styles.list}
+        columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}
+        renderItem={({ item }) => {
+          const thumb = getThumbnailUrl(item);
+          return (
+            <View style={[styles.cardWrap, isGrid && styles.cardWrapGrid]}>
+              <TouchableOpacity
+                style={styles.card}
+                onPress={() => navigation.navigate('VideoDetail', { videoId: item.id })}
+                activeOpacity={0.7}
+              >
+                {thumb ? (
+                  <Image source={{ uri: thumb }} style={styles.thumb} />
+                ) : (
+                  <View style={[styles.thumb, styles.thumbPlaceholder]}>
+                    <Text style={styles.thumbPlaceholderText}>No thumb</Text>
                   </View>
-                </TouchableOpacity>
-              </View>
-            );
-          }}
-        />
-      )}
+                )}
+                <View style={styles.info}>
+                  <Text style={styles.title} numberOfLines={2}>
+                    {item.title}
+                  </Text>
+                  {item.author != null && (
+                    <Text style={styles.meta} numberOfLines={1}>
+                      {item.author}
+                    </Text>
+                  )}
+                  {item.duration != null && (
+                    <Text style={styles.meta}>{item.duration}</Text>
+                  )}
+                </View>
+              </TouchableOpacity>
+            </View>
+          );
+        }}
+      />
     </View>
   );
 }
@@ -194,6 +201,7 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingTop: 8,
     paddingBottom: 32,
+    flexGrow: 1,
   },
   columnWrapper: {
     justifyContent: 'space-between',
@@ -254,6 +262,16 @@ const styles = StyleSheet.create({
     color: '#f66',
     textAlign: 'center',
     marginBottom: 12,
+  },
+  errorBox: {
+    backgroundColor: '#332222',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 12,
+  },
+  errorBoxText: {
+    color: '#ff8b8b',
+    fontSize: 13,
   },
   retryButton: {
     backgroundColor: '#0a7ea4',

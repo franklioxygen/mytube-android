@@ -11,6 +11,7 @@ import {
   StyleSheet,
   Image,
   ActivityIndicator,
+  Alert,
   useWindowDimensions,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -59,7 +60,7 @@ export function CollectionDetailScreen({ route }: Props) {
 
   const {
     data: collections = [],
-    isLoading: collectionsLoading,
+    isPending: collectionsLoading,
     isRefetching: collectionsRefreshing,
     error: collectionsError,
     refetch: refetchCollections,
@@ -71,7 +72,8 @@ export function CollectionDetailScreen({ route }: Props) {
 
   const {
     data: videos = [],
-    isLoading: videosLoading,
+    isPending: videosLoading,
+    isLoadingError: videosFailed,
     isRefetching: videosRefreshing,
     error: videosError,
     refetch: refetchVideos,
@@ -99,8 +101,6 @@ export function CollectionDetailScreen({ route }: Props) {
     return ordered;
   }, [collection, videos, role]);
 
-  const loading =
-    (collectionsLoading && collections.length === 0) || (videosLoading && videos.length === 0);
   const refreshing = collectionsRefreshing || videosRefreshing;
   const refetch = useCallback(() => {
     refetchCollections();
@@ -122,6 +122,26 @@ export function CollectionDetailScreen({ route }: Props) {
       navigation.navigate('VideoDetail', { videoId });
     },
     [navigation]
+  );
+
+  const removingVideoId = removeMutation.isPending ? removeMutation.variables : null;
+  const removeVideo = removeMutation.mutate;
+  const confirmRemove = useCallback(
+    (video: Video) => {
+      Alert.alert(
+        'Remove from collection',
+        `Remove "${video.title}" from this collection? The video is not deleted.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Remove',
+            style: 'destructive',
+            onPress: () => removeVideo(video.id),
+          },
+        ]
+      );
+    },
+    [removeVideo]
   );
 
   const renderItem = useCallback(
@@ -159,12 +179,12 @@ export function CollectionDetailScreen({ route }: Props) {
             {canEdit && (
               <TouchableOpacity
                 style={styles.removeBtn}
-                onPress={() => removeMutation.mutate(item.id)}
-                disabled={removeMutation.isPending}
+                onPress={() => confirmRemove(item)}
+                disabled={removingVideoId != null}
                 accessibilityLabel="Remove from collection"
               >
                 <Text style={styles.removeBtnText}>
-                  {removeMutation.isPending ? '…' : 'Remove'}
+                  {removingVideoId === item.id ? '…' : 'Remove'}
                 </Text>
               </TouchableOpacity>
             )}
@@ -172,12 +192,12 @@ export function CollectionDetailScreen({ route }: Props) {
         </View>
       );
     },
-    [onVideoPress, canEdit, removeMutation, isGrid]
+    [onVideoPress, canEdit, confirmRemove, removingVideoId, isGrid]
   );
 
   const keyExtractor = useCallback((item: Video) => item.id, []);
 
-  if (loading && !collection) {
+  if (collectionsLoading) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" />
@@ -186,10 +206,10 @@ export function CollectionDetailScreen({ route }: Props) {
     );
   }
 
-  if (errorMessage != null && !collection && collections.length === 0) {
+  if (!collection && collectionsErrorMsg != null) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.errorText}>{errorMessage}</Text>
+        <Text style={styles.errorText}>{collectionsErrorMsg}</Text>
         <TouchableOpacity style={styles.retryButton} onPress={refetch}>
           <Text style={styles.retryButtonText}>Retry</Text>
         </TouchableOpacity>
@@ -205,7 +225,7 @@ export function CollectionDetailScreen({ route }: Props) {
     );
   }
 
-  if (displayVideos.length === 0) {
+  if (videosLoading || videosFailed) {
     return (
       <View style={styles.container}>
         <View style={styles.header}>
@@ -214,7 +234,19 @@ export function CollectionDetailScreen({ route }: Props) {
           </Text>
         </View>
         <View style={styles.centered}>
-          <Text style={styles.emptyText}>No videos in this collection.</Text>
+          {videosFailed ? (
+            <>
+              <Text style={styles.errorText}>{videosErrorMsg}</Text>
+              <TouchableOpacity style={styles.retryButton} onPress={refetch}>
+                <Text style={styles.retryButtonText}>Retry</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <ActivityIndicator size="large" />
+              <Text style={styles.loadingText}>Loading…</Text>
+            </>
+          )}
         </View>
       </View>
     );
@@ -235,6 +267,18 @@ export function CollectionDetailScreen({ route }: Props) {
         keyExtractor={keyExtractor}
         contentContainerStyle={styles.list}
         columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}
+        ListHeaderComponent={
+          errorMessage != null ? (
+            <View style={styles.errorBox}>
+              <Text style={styles.errorBoxText}>Could not refresh: {errorMessage}</Text>
+            </View>
+          ) : null
+        }
+        ListEmptyComponent={
+          <View style={styles.centered}>
+            <Text style={styles.emptyText}>No videos in this collection.</Text>
+          </View>
+        }
         refreshing={refreshing}
         onRefresh={refetch}
       />
@@ -261,6 +305,16 @@ const styles = StyleSheet.create({
     color: '#f66',
     textAlign: 'center',
     marginBottom: 16,
+  },
+  errorBox: {
+    backgroundColor: '#332222',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 12,
+  },
+  errorBoxText: {
+    color: '#ff8b8b',
+    fontSize: 13,
   },
   retryButton: {
     paddingHorizontal: 24,
@@ -291,6 +345,7 @@ const styles = StyleSheet.create({
   list: {
     padding: 16,
     paddingBottom: 32,
+    flexGrow: 1,
   },
   columnWrapper: {
     justifyContent: 'space-between',
