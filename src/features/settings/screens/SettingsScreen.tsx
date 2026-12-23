@@ -82,6 +82,7 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
     normalizeLocaleCode(language)
   );
   const [languagePickerVisible, setLanguagePickerVisible] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const selectedLanguageCode = canEdit
     ? editLanguage
@@ -218,7 +219,11 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
   }, [settingsQuery, versionQuery]);
 
   const handleLogout = useCallback(async () => {
+    // Takes until the request times out when the backend is unreachable: the session
+    // cookie is needed for the request, so it can only be cleared after that.
+    setLoggingOut(true);
     await logout();
+    setLoggingOut(false);
     onLogout();
   }, [logout, onLogout]);
 
@@ -280,8 +285,19 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
             <Text style={styles.role}>
               {t('settings:role', { role: role != null ? t(ROLE_LABEL_KEYS[role]) : '—' })}
             </Text>
-            <TouchableOpacity style={styles.button} onPress={handleLogout}>
-              <Text style={styles.buttonText}>{t('logOut')}</Text>
+            <TouchableOpacity
+              style={styles.button}
+              onPress={handleLogout}
+              disabled={loggingOut}
+              accessibilityRole="button"
+              accessibilityLabel={t('logOut')}
+              accessibilityState={{ disabled: loggingOut, busy: loggingOut }}
+            >
+              {loggingOut ? (
+                <ActivityIndicator size="small" color={colors.text} />
+              ) : (
+                <Text style={styles.buttonText}>{t('logOut')}</Text>
+              )}
             </TouchableOpacity>
             {onChangeBackendUrl != null && (
               <TouchableOpacity

@@ -2,6 +2,7 @@ const downloads = {
   untitled: 'Download {{id}}',
   queueSummary: 'Active: {{active}} | Queued: {{queued}}',
   showing: 'Showing {{shown}} of {{total}}…',
+  historyAdminOnly: 'Only admins can see the download history.',
   status: 'Status: {{status}}',
   progress: 'Progress: {{progress}}',
   speed: 'Speed: {{speed}}',

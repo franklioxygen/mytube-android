@@ -144,6 +144,20 @@ describe('SettingsScreen', () => {
     expect(screen.queryByLabelText('Save settings')).toBeNull();
   });
 
+  test('the logout button is busy until the logout has finished', async () => {
+    let finish: () => void = () => {};
+    mockAuth.logout.mockReturnValue(new Promise<void>(resolve => { finish = resolve; }));
+    await renderSettings();
+    const button = () => screen.getByLabelText('Log out');
+    fireEvent.press(button());
+    fireEvent.press(button());
+    expect(mockAuth.logout).toHaveBeenCalledTimes(1);
+    expect(button().props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+
+    await act(async () => finish());
+    expect(button().props.accessibilityState).toMatchObject({ busy: false, disabled: false });
+  });
+
   test('confirms before changing the backend URL', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     await renderSettings();

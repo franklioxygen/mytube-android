@@ -15,6 +15,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { DownloadRepository, downloadQueryKeys } from '../../../core/repositories';
 import { useCanPoll, usePollingQuery } from '../../../core/utils/polling';
+import { useManualRefresh } from '../../../hooks/useManualRefresh';
 import { i18n } from '../../../app/i18n';
 import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
 import type { DownloadHistoryItem, DownloadInfo } from '../../../types';
@@ -88,6 +89,8 @@ type Section = {
   total: number;
   loaded: boolean;
   errorMessage?: string;
+  /** Shown instead of the data when it is not for this user. */
+  notice?: string;
 };
 
 export function DownloadsScreen() {
@@ -124,7 +127,8 @@ export function DownloadsScreen() {
   const refetchHistory = historyQuery.refetch;
 
   const history = useMemo(() => historyQuery.data ?? [], [historyQuery.data]);
-  const refreshing = statusQuery.isRefetching || historyQuery.isRefetching;
+  // Backends from v1.11.32 on keep the history from visitors.
+  const isHistoryForbidden = historyQuery.error?.code === 'FORBIDDEN';
 
   const queueItems = useMemo<QueueItem[]>(
     () => [
@@ -161,7 +165,8 @@ export function DownloadsScreen() {
         data: history.slice(0, historyVisible),
         total: history.length,
         loaded: historyQuery.data !== undefined,
-        errorMessage: historyQuery.error?.message,
+        errorMessage: isHistoryForbidden ? undefined : historyQuery.error?.message,
+        notice: isHistoryForbidden ? t('downloads:historyAdminOnly') : undefined,
       },
     ],
     [
@@ -173,6 +178,7 @@ export function DownloadsScreen() {
       statusQuery.error,
       historyQuery.data,
       historyQuery.error,
+      isHistoryForbidden,
       t,
     ]
   );
@@ -190,10 +196,12 @@ export function DownloadsScreen() {
     (statusQuery.isRefetchError ? statusQuery.error : null) ??
     (historyQuery.isRefetchError ? historyQuery.error : null);
 
-  const refreshAll = useCallback(() => {
-    refetchStatus().catch(() => {});
-    refetchHistory().catch(() => {});
-  }, [refetchStatus, refetchHistory]);
+  const { refreshing, onRefresh } = useManualRefresh(
+    useCallback(
+      () => Promise.all([refetchStatus(), refetchHistory()]),
+      [refetchStatus, refetchHistory]
+    )
+  );
 
   if (!statusQuery.isFetched && !historyQuery.isFetched) {
     return (
@@ -211,7 +219,7 @@ export function DownloadsScreen() {
       contentContainerStyle={styles.content}
       keyExtractor={(item, index) => getItemKey(item, index)}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={colors.accent} />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
       }
       ListHeaderComponent={
         refreshError != null ? (
@@ -237,7 +245,7 @@ export function DownloadsScreen() {
             )}
             {!s.loaded && (
               <Text style={s.errorMessage != null ? styles.errorText : styles.emptyText}>
-                {s.errorMessage ?? t('loading')}
+                {s.notice ?? s.errorMessage ?? t('loading')}
               </Text>
             )}
             {s.loaded && s.total === 0 && (

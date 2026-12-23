@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppState, RefreshControl } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react-native';
 import '../../../src/app/i18n';
@@ -24,6 +25,7 @@ const createClient = () =>
     },
   });
 let client: QueryClient;
+const originalAppState = AppState.currentState;
 
 async function flush() {
   // React Query notifies on a timer. The timers are fake, so a slow machine cannot
@@ -52,6 +54,7 @@ describe('DownloadsScreen', () => {
     screen.unmount();
     client.clear();
     jest.useRealTimers();
+    (AppState as { currentState: unknown }).currentState = originalAppState;
   });
 
   test('shows progress as a percentage and the time a download finished', async () => {
@@ -105,6 +108,43 @@ describe('DownloadsScreen', () => {
     await renderScreen();
     expect(screen.getByText('boom')).toBeTruthy();
     expect(screen.queryByText('No download history yet.')).toBeNull();
+  });
+
+  test('tells a visitor that the history is for admins', async () => {
+    mockGetHistory.mockRejectedValue({
+      code: 'FORBIDDEN',
+      message: 'Admin access is required.',
+    });
+    await renderScreen();
+    expect(screen.getByText('Only admins can see the download history.')).toBeTruthy();
+    expect(screen.queryByText('Admin access is required.')).toBeNull();
+    expect(screen.getByText('No active or queued downloads.')).toBeTruthy();
+  });
+
+  test('shows the refresh spinner for a pull, not for polls', async () => {
+    // Without this the app does not count as in the foreground, and nothing polls.
+    (AppState as { currentState: string }).currentState = 'active';
+    const status = { activeDownloads: [{ id: 'a', title: 'A' }], queuedDownloads: [] };
+    mockGetStatus.mockResolvedValue(status);
+    await renderScreen();
+    const control = () => screen.UNSAFE_getByType(RefreshControl).props;
+    let answer: (value: unknown) => void = () => {};
+    const answerLater = () =>
+      mockGetStatus.mockReturnValue(new Promise(resolve => { answer = resolve; }));
+
+    answerLater();
+    mockGetStatus.mockClear();
+    await act(() => jest.advanceTimersByTimeAsync(3000));
+    expect(mockGetStatus).toHaveBeenCalledTimes(1);
+    expect(control().refreshing).toBe(false);
+    await act(async () => answer(status));
+
+    answerLater();
+    act(() => { control().onRefresh(); });
+    expect(control().refreshing).toBe(true);
+    await act(async () => answer(status));
+    await flush();
+    expect(control().refreshing).toBe(false);
   });
 
   test('a failed refresh keeps the cached list and says so', async () => {

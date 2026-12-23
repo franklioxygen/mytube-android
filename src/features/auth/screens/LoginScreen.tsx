@@ -190,7 +190,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
     passwordEnabled?.visitorUserEnabled ?? passwordEnabled?.isVisitorPasswordSet ?? false;
   const passwordAllowed =
     passwordEnabled?.passwordLoginAllowed ?? passwordEnabled?.enabled ?? true;
-  const websiteName = passwordEnabled?.websiteName ?? 'MyTube';
+  const websiteName = passwordEnabled?.websiteName?.trim() || 'MyTube';
 
   const showPasskeyButton =
     passkeyStatusLoaded && hasPasskeys && passkeySupported;

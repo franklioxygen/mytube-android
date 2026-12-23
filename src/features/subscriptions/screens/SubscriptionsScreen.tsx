@@ -15,6 +15,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { SubscriptionRepository, subscriptionQueryKeys } from '../../../core/repositories';
 import { useCanPoll, usePollingQuery } from '../../../core/utils/polling';
+import { useManualRefresh } from '../../../hooks/useManualRefresh';
 import { i18n } from '../../../app/i18n';
 import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
 import type { Subscription, SubscriptionTask } from '../../../types';
@@ -93,7 +94,6 @@ export function SubscriptionsScreen() {
     () => subscriptionsQuery.data ?? [],
     [subscriptionsQuery.data]
   );
-  const refreshing = tasksQuery.isRefetching || subscriptionsQuery.isRefetching;
 
   const summary = useMemo(() => {
     const result = {
@@ -114,10 +114,12 @@ export function SubscriptionsScreen() {
     (tasksQuery.isRefetchError ? tasksQuery.error : null) ??
     (subscriptionsQuery.isRefetchError ? subscriptionsQuery.error : null);
 
-  const refreshAll = useCallback(() => {
-    refetchTasks().catch(() => {});
-    refetchSubscriptions().catch(() => {});
-  }, [refetchTasks, refetchSubscriptions]);
+  const { refreshing, onRefresh } = useManualRefresh(
+    useCallback(
+      () => Promise.all([refetchTasks(), refetchSubscriptions()]),
+      [refetchTasks, refetchSubscriptions]
+    )
+  );
 
   if (!tasksQuery.isFetched && !subscriptionsQuery.isFetched) {
     return (
@@ -133,7 +135,7 @@ export function SubscriptionsScreen() {
       style={styles.container}
       contentContainerStyle={styles.content}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={colors.accent} />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
       }
     >
       {refreshError != null && (

@@ -5,6 +5,7 @@ const downloads: Translation<typeof en> = {
   untitled: 'Descarga {{id}}',
   queueSummary: 'Activas: {{active}} | En cola: {{queued}}',
   showing: 'Mostrando {{shown}} de {{total}}…',
+  historyAdminOnly: 'Solo los administradores pueden ver el historial de descargas.',
   status: 'Estado: {{status}}',
   progress: 'Progreso: {{progress}}',
   speed: 'Velocidad: {{speed}}',

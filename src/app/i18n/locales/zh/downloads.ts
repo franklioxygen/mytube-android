@@ -5,6 +5,7 @@ const downloads: Translation<typeof en> = {
   untitled: '下载 {{id}}',
   queueSummary: '进行中：{{active}} | 排队中：{{queued}}',
   showing: '已显示 {{shown}} 项，共 {{total}} 项…',
+  historyAdminOnly: '只有管理员可以查看下载历史。',
   status: '状态：{{status}}',
   progress: '进度：{{progress}}',
   speed: '速度：{{speed}}',

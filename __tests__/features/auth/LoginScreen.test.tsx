@@ -58,6 +58,12 @@ describe('LoginScreen', () => {
     expect(StyleSheet.flatten(screen.root.props.style).paddingTop).toBe(24);
   });
 
+  test('falls back to MyTube when the website name was cleared', async () => {
+    mockAuth.passwordEnabled.websiteName = '';
+    await renderLogin();
+    expect(screen.getByText('MyTube')).toBeTruthy();
+  });
+
   test('explains a cancelled passkey request in the app language', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const runtime = globalThis as { navigator?: unknown };
