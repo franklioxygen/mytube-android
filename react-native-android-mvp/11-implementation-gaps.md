@@ -42,7 +42,7 @@ This file tracks implementation gaps identified during the MVP audit and their r
 
 9. Settings theme runtime parity
 - Replaced fixed dark Paper theme usage with a runtime theme provider that reads `/api/settings` `theme` (`light`/`dark`/`system`).
-- Added system-color fallback behavior for `theme=system` so UI now follows server-configured theme semantics.
+- Added system-color fallback behavior for `theme=system` so UI now follows server-configured theme semantics. All screens take their colours from the theme; the video area stays dark in light mode.
 
 10. Auth-state handling parity for `403` polling failures
 - Updated API client unauthorized trigger policy so `403 FORBIDDEN` on read flows (`GET`/`HEAD`/`OPTIONS`) is treated as a re-auth state.
@@ -54,7 +54,7 @@ This file tracks implementation gaps identified during the MVP audit and their r
 - Removed remaining lint warnings in providers/passkey helpers; lint now passes cleanly.
 
 12. Settings language runtime parity
-- Added settings-backed language sync in `LanguageProvider` so app i18n now follows `/api/settings` `language` on startup/session refresh.
+- Added settings-backed language sync in `LanguageProvider` so app i18n now follows `/api/settings` `language` on startup/session refresh. Until the setting is loaded, the app uses the language applied last, or the device language on first start.
 - Updated Settings screen language picker to edit staged value and persist through `PATCH /api/settings` (admin/open mode only) instead of local-only toggling.
 - Kept visitor role behavior aligned with settings policy by rendering language as read-only for visitor mode.
 

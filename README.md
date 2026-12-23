@@ -77,7 +77,7 @@ When you launch the app for the first time you'll see the **Backend URL** screen
 3. Tap **Save**. You'll be taken to the login screen (if your MyTube has login protection enabled) or directly to the library.
 4. Log in with the admin or visitor password set in your MyTube settings. Passkey login is not yet supported in the app, so keep password login enabled on the backend.
 
-You can change the backend URL later by clearing the app's data, or via the in-app settings (depending on your MyTube role).
+You can change the backend URL later in the app's **Settings** or on the login screen.
 
 ---
 

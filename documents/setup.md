@@ -80,7 +80,7 @@ On first launch you'll see the **Backend URL** setup screen.
    - **Cannot reach server / Timed out** — see [Troubleshooting](#troubleshooting) below.
 3. Tap **Save**. You're done with backend setup.
 
-The URL is saved on the device. You won't see this screen again unless you clear the app's data.
+The URL is saved on the device. To change it later, use **Change backend URL** in the app's Settings or on the login screen.
 
 ---
 
@@ -95,7 +95,7 @@ After saving the backend URL:
 Roles work the same as on the web:
 
 - **Admin** — full read/write access.
-- **Visitor** — read-only. Can browse, play, and rate, but not download/delete/edit.
+- **Visitor** — read-only. Can browse and play, but not rate, delete or edit.
 
 ---
 

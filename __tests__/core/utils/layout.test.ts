@@ -1,9 +1,6 @@
-import { getVideoCardColumns } from '../../src/core/utils/layout';
+import { getVideoCardColumns } from '../../../src/core/utils/layout';
 
-// useResponsiveColumns is a thin wrapper over useWindowDimensions + getVideoCardColumns.
-// React Native's test environment makes mocking useWindowDimensions brittle, so we
-// validate the pure column-count logic that the hook delegates to.
-describe('useResponsiveColumns (layout logic)', () => {
+describe('getVideoCardColumns', () => {
   test('returns 1 column on a small phone', () => {
     expect(getVideoCardColumns(360, 800)).toBe(1);
   });

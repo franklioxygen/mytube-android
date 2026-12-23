@@ -6,10 +6,6 @@
 
 export type Role = 'admin' | 'visitor' | null;
 
-export function isAdmin(role: Role): boolean {
-  return role === 'admin';
-}
-
 /**
  * True only for admin. Use to hide/disable mutating actions (delete, update,
  * download, settings write, hooks/db/cookies admin actions) for visitors.

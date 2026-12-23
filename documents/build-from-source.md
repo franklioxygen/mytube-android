@@ -137,14 +137,16 @@ For a versioned release with automatic tagging:
 
 ```
 src/
-├── app/              # navigation, providers, top-level layout
+├── app/              # navigation, providers, theme, i18n, shared components
 ├── core/
 │   ├── api/          # HTTP client, endpoints, error/unwrap helpers
 │   ├── auth/         # AuthContext, passkey, role storage
 │   ├── config/       # runtime config (backend URL storage)
 │   ├── repositories/ # query-keyed wrappers over endpoint modules
+│   ├── storage/      # MMKV-backed key-value storage
 │   └── utils/        # env, duration, layout, polling, etc.
 ├── features/         # screens by feature (player, home, auth, settings, ...)
+├── hooks/            # hooks shared by several screens
 └── types/            # shared TypeScript model definitions
 android/              # native Android project (Gradle, AGP, Kotlin)
 documents/            # docs (you are here)
@@ -160,6 +162,7 @@ npm run start         # start Metro by itself
 npm run typecheck     # tsc --noEmit
 npm run lint          # eslint .
 npm test              # jest
+npm test -- --coverage  # as in CI; fails below the thresholds in jest.config.js
 ```
 
 ---

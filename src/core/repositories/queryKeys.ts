@@ -18,10 +18,4 @@ export const queryKeys = {
 
   subscriptions: ['subscriptions'] as const,
   subscriptionTasks: ['subscriptions', 'tasks'] as const,
-
-  auth: {
-    passwordEnabled: ['auth', 'passwordEnabled'] as const,
-    passkeysExists: ['auth', 'passkeysExists'] as const,
-    resetPasswordCooldown: ['auth', 'resetPasswordCooldown'] as const,
-  },
 } as const;
