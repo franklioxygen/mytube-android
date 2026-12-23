@@ -1,6 +1,7 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react-native';
+import '../../../src/app/i18n';
 import { SubscriptionsScreen } from '../../../src/features/subscriptions/screens/SubscriptionsScreen';
 
 const mockGetSubscriptions = jest.fn();

@@ -12,6 +12,7 @@ import {
   ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { MainStackParamList } from '../../../app/navigation/RootNavigator';
@@ -34,6 +35,7 @@ function getUniqueAuthors(videos: Video[]): string[] {
 }
 
 export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
+  const { t } = useTranslation();
   const { width, height } = useWindowDimensions();
   const numColumns = getVideoCardColumns(width, height);
   const isGrid = numColumns > 1;
@@ -58,7 +60,7 @@ export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
   const isAuthorListMode = authorName == null || authorName === '';
   const errorMessage =
     error != null
-      ? (error as { message?: string }).message ?? 'Failed to load videos'
+      ? (error as { message?: string }).message ?? t('author:loadFailed')
       : null;
 
   const onAuthorSelect = useCallback(
@@ -95,7 +97,7 @@ export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
       <View style={styles.centered}>
         <ActivityIndicator size="large" />
         <Text style={styles.loadingText}>
-          {isAuthorListMode ? 'Loading authors…' : 'Loading videos…'}
+          {isAuthorListMode ? t('author:loadingAuthors') : t('author:loadingVideos')}
         </Text>
       </View>
     );
@@ -106,7 +108,7 @@ export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
       <View style={styles.centered}>
         <Text style={styles.errorText}>{errorMessage}</Text>
         <TouchableOpacity style={styles.retryButton} onPress={() => refetch()}>
-          <Text style={styles.retryButtonText}>Retry</Text>
+          <Text style={styles.retryButtonText}>{t('actionRetry')}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -115,7 +117,7 @@ export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
   const refreshErrorBox =
     errorMessage != null ? (
       <View style={styles.errorBox}>
-        <Text style={styles.errorBoxText}>Could not refresh: {errorMessage}</Text>
+        <Text style={styles.errorBoxText}>{t('refreshFailed', { message: errorMessage })}</Text>
       </View>
     ) : null;
 
@@ -130,7 +132,7 @@ export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
           ListHeaderComponent={refreshErrorBox}
           ListEmptyComponent={
             <View style={styles.centered}>
-              <Text style={styles.emptyText}>No authors found.</Text>
+              <Text style={styles.emptyText}>{t('author:emptyAuthors')}</Text>
             </View>
           }
           refreshing={refreshing}
@@ -152,7 +154,7 @@ export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
         ListHeaderComponent={refreshErrorBox}
         ListEmptyComponent={
           <View style={styles.centered}>
-            <Text style={styles.emptyText}>No videos for this author.</Text>
+            <Text style={styles.emptyText}>{t('author:emptyVideos')}</Text>
           </View>
         }
         columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}

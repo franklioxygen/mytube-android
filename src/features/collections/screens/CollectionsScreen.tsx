@@ -15,6 +15,7 @@ import {
   Alert,
   Pressable,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   CollectionRepository,
@@ -32,6 +33,7 @@ interface CollectionsScreenProps {
 }
 
 export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps) {
+  const { t } = useTranslation();
   const { role, loginRequired } = useAuth();
   const queryClient = useQueryClient();
   const { show, showError } = useSnackbar();
@@ -63,10 +65,10 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
       queryClient.invalidateQueries({ queryKey: collectionQueryKeys.all });
       setCreateModalVisible(false);
       setCreateName('');
-      show('Collection created');
+      show(t('collections:created'));
     },
     onError: (err: { message?: string }) => {
-      showError(err.message ?? 'Failed to create collection');
+      showError(err.message ?? t('collections:createFailed'));
     },
   });
 
@@ -77,10 +79,10 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
       queryClient.invalidateQueries({ queryKey: collectionQueryKeys.all });
       setEditCollection(null);
       setRenameName('');
-      show('Collection renamed');
+      show(t('collections:renamed'));
     },
     onError: (err: { message?: string }) => {
-      showError(err.message ?? 'Failed to rename collection');
+      showError(err.message ?? t('collections:renameFailed'));
     },
   });
 
@@ -91,16 +93,16 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: collectionQueryKeys.all });
-      show('Collection deleted');
+      show(t('collections:deleted'));
     },
     onError: (err: AppError) => {
       // Delete is terminal for UI; backend may respond NOT_FOUND on repeats.
       if (err.code === 'NOT_FOUND') {
         queryClient.invalidateQueries({ queryKey: collectionQueryKeys.all });
-        show('Collection deleted');
+        show(t('collections:deleted'));
         return;
       }
-      showError(err.message ?? 'Failed to delete collection');
+      showError(err.message ?? t('collections:deleteFailed'));
     },
     onSettled: () => {
       setDeletingCollectionId(null);
@@ -109,7 +111,7 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
 
   const errorMessage =
     error != null
-      ? (error as { message?: string }).message ?? 'Failed to load collections'
+      ? (error as { message?: string }).message ?? t('collections:loadFailed')
       : null;
 
   const canEdit = canMutate(role, loginRequired);
@@ -164,19 +166,19 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
     (c: Collection) => {
       if (hasMutationInFlight) return;
       Alert.alert(
-        'Delete collection',
-        'Delete this collection? Videos in it are not deleted.',
+        t('collections:delete'),
+        t('collections:deleteMessage'),
         [
-          { text: 'Cancel', style: 'cancel' },
+          { text: t('actionCancel'), style: 'cancel' },
           {
-            text: 'Delete',
+            text: t('actionDelete'),
             style: 'destructive',
             onPress: () => deleteMutation.mutate(c.id),
           },
         ]
       );
     },
-    [deleteMutation, hasMutationInFlight]
+    [deleteMutation, hasMutationInFlight, t]
   );
 
   const renderItem = useCallback(
@@ -190,7 +192,9 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
             activeOpacity={0.7}
           >
             <Text style={styles.name}>{item.name ?? item.title}</Text>
-            <Text style={styles.meta}>{getVideoCount(item)} videos</Text>
+            <Text style={styles.meta}>
+              {t('collections:videoCount', { count: getVideoCount(item) })}
+            </Text>
           </TouchableOpacity>
           {canEdit && (
             <View style={styles.cardActions}>
@@ -198,10 +202,10 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
                 style={[styles.actionBtn, hasMutationInFlight && styles.actionBtnDisabled]}
                 onPress={() => openRenameModal(item)}
                 disabled={hasMutationInFlight}
-                accessibilityLabel="Rename collection"
+                accessibilityLabel={t('collections:rename')}
               >
                 <Text style={styles.actionBtnText}>
-                  {renamingCollectionId === item.id ? 'Saving…' : 'Edit'}
+                  {renamingCollectionId === item.id ? t('collections:saving') : t('collections:edit')}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -212,12 +216,12 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
                 ]}
                 onPress={() => confirmDelete(item)}
                 disabled={hasMutationInFlight}
-                accessibilityLabel="Delete collection"
+                accessibilityLabel={t('collections:delete')}
               >
                 <Text style={styles.actionBtnText}>
                   {deleteMutation.isPending && deletingCollectionId === item.id
-                    ? 'Deleting…'
-                    : 'Delete'}
+                    ? t('collections:deleting')
+                    : t('actionDelete')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -235,6 +239,7 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
       renamingCollectionId,
       deleteMutation.isPending,
       deletingCollectionId,
+      t,
     ]
   );
 
@@ -242,7 +247,7 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" />
-        <Text style={styles.loadingText}>Loading collections…</Text>
+        <Text style={styles.loadingText}>{t('collections:loading')}</Text>
       </View>
     );
   }
@@ -252,7 +257,7 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
       <View style={styles.centered}>
         <Text style={styles.errorText}>{errorMessage}</Text>
         <TouchableOpacity style={styles.retryButton} onPress={() => refetch()}>
-          <Text style={styles.retryButtonText}>Retry</Text>
+          <Text style={styles.retryButtonText}>{t('actionRetry')}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -266,9 +271,9 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
             style={[styles.addButton, hasMutationInFlight && styles.actionBtnDisabled]}
             onPress={openCreateModal}
             disabled={hasMutationInFlight}
-            accessibilityLabel="Add collection"
+            accessibilityLabel={t('collections:addLabel')}
           >
-            <Text style={styles.addButtonText}>+ Add collection</Text>
+            <Text style={styles.addButtonText}>{t('collections:add')}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -282,12 +287,12 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
         ListHeaderComponent={
           errorMessage != null ? (
             <View style={styles.errorBox}>
-              <Text style={styles.errorBoxText}>Could not refresh: {errorMessage}</Text>
+              <Text style={styles.errorBoxText}>{t('refreshFailed', { message: errorMessage })}</Text>
             </View>
           ) : null
         }
         ListEmptyComponent={
-          <Text style={styles.empty}>No collections yet.</Text>
+          <Text style={styles.empty}>{t('emptyCollections')}</Text>
         }
       />
 
@@ -299,10 +304,10 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
       >
         <Pressable style={styles.modalOverlay} onPress={closeCreateModal}>
           <Pressable style={styles.modalBox} onPress={e => e.stopPropagation()}>
-            <Text style={styles.modalTitle}>New collection</Text>
+            <Text style={styles.modalTitle}>{t('collections:newTitle')}</Text>
             <TextInput
               style={styles.input}
-              placeholder="Collection name"
+              placeholder={t('collections:namePlaceholder')}
               placeholderTextColor="#888"
               value={createName}
               onChangeText={setCreateName}
@@ -319,7 +324,7 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
                 onPress={closeCreateModal}
                 disabled={hasMutationInFlight}
               >
-                <Text style={styles.modalButtonText}>Cancel</Text>
+                <Text style={styles.modalButtonText}>{t('actionCancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalButton, styles.modalButtonPrimary]}
@@ -327,7 +332,7 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
                 disabled={!createName.trim() || hasMutationInFlight}
               >
                 <Text style={styles.modalButtonText}>
-                  {createMutation.isPending ? 'Creating…' : 'Create'}
+                  {createMutation.isPending ? t('collections:creating') : t('collections:create')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -343,10 +348,10 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
       >
         <Pressable style={styles.modalOverlay} onPress={closeRenameModal}>
           <Pressable style={styles.modalBox} onPress={e => e.stopPropagation()}>
-            <Text style={styles.modalTitle}>Rename collection</Text>
+            <Text style={styles.modalTitle}>{t('collections:rename')}</Text>
             <TextInput
               style={styles.input}
-              placeholder="Collection name"
+              placeholder={t('collections:namePlaceholder')}
               placeholderTextColor="#888"
               value={renameName}
               onChangeText={setRenameName}
@@ -363,7 +368,7 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
                 onPress={closeRenameModal}
                 disabled={hasMutationInFlight}
               >
-                <Text style={styles.modalButtonText}>Cancel</Text>
+                <Text style={styles.modalButtonText}>{t('actionCancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalButton, styles.modalButtonPrimary]}
@@ -371,7 +376,7 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
                 disabled={!renameName.trim() || hasMutationInFlight}
               >
                 <Text style={styles.modalButtonText}>
-                  {updateMutation.isPending ? 'Saving…' : 'Save'}
+                  {updateMutation.isPending ? t('collections:saving') : t('actionSave')}
                 </Text>
               </TouchableOpacity>
             </View>

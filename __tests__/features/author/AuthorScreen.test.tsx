@@ -1,6 +1,7 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import '../../../src/app/i18n';
 import { AuthorScreen } from '../../../src/features/author/screens/AuthorScreen';
 
 const mockGetVideos = jest.fn();

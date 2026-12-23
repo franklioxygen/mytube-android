@@ -13,6 +13,7 @@ import {
   Alert,
   useWindowDimensions,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -29,6 +30,7 @@ import type { Video } from '../../../types';
 type Props = NativeStackScreenProps<MainStackParamList, 'CollectionDetail'>;
 
 export function CollectionDetailScreen({ route }: Props) {
+  const { t } = useTranslation();
   const navigation = useNavigation<Props['navigation']>();
   const { width, height } = useWindowDimensions();
   const numColumns = getVideoCardColumns(width, height);
@@ -44,10 +46,10 @@ export function CollectionDetailScreen({ route }: Props) {
       CollectionRepository.updateCollection(collectionId, { videoId, action: 'remove' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: collectionQueryKeys.all });
-      show('Removed from collection.');
+      show(t('collections:removed'));
     },
     onError: (err: { message?: string }) => {
-      showError(err.message ?? 'Failed to remove from collection');
+      showError(err.message ?? t('collections:removeFailed'));
     },
   });
 
@@ -96,11 +98,11 @@ export function CollectionDetailScreen({ route }: Props) {
 
   const collectionsErrorMsg =
     collectionsError != null
-      ? (collectionsError as { message?: string }).message ?? 'Failed to load collections'
+      ? (collectionsError as { message?: string }).message ?? t('collections:loadFailed')
       : null;
   const videosErrorMsg =
     videosError != null
-      ? (videosError as { message?: string }).message ?? 'Failed to load videos'
+      ? (videosError as { message?: string }).message ?? t('collections:loadVideosFailed')
       : null;
   const errorMessage = collectionsErrorMsg ?? videosErrorMsg;
 
@@ -116,19 +118,19 @@ export function CollectionDetailScreen({ route }: Props) {
   const confirmRemove = useCallback(
     (video: Video) => {
       Alert.alert(
-        'Remove from collection',
-        `Remove "${video.title}" from this collection? The video is not deleted.`,
+        t('collections:removeFromCollection'),
+        t('collections:removeMessage', { title: video.title }),
         [
-          { text: 'Cancel', style: 'cancel' },
+          { text: t('actionCancel'), style: 'cancel' },
           {
-            text: 'Remove',
+            text: t('collections:remove'),
             style: 'destructive',
             onPress: () => removeVideo(video.id),
           },
         ]
       );
     },
-    [removeVideo]
+    [removeVideo, t]
   );
 
   const renderItem = useCallback(
@@ -143,17 +145,17 @@ export function CollectionDetailScreen({ route }: Props) {
               style={styles.removeBtn}
               onPress={() => confirmRemove(item)}
               disabled={removingVideoId != null}
-              accessibilityLabel="Remove from collection"
+              accessibilityLabel={t('collections:removeFromCollection')}
             >
               <Text style={styles.removeBtnText}>
-                {removingVideoId === item.id ? '…' : 'Remove'}
+                {removingVideoId === item.id ? '…' : t('collections:remove')}
               </Text>
             </TouchableOpacity>
           ) : null
         }
       />
     ),
-    [onVideoPress, canEdit, confirmRemove, removingVideoId, isGrid]
+    [onVideoPress, canEdit, confirmRemove, removingVideoId, isGrid, t]
   );
 
   const keyExtractor = useCallback((item: Video) => item.id, []);
@@ -162,7 +164,7 @@ export function CollectionDetailScreen({ route }: Props) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" />
-        <Text style={styles.loadingText}>Loading…</Text>
+        <Text style={styles.loadingText}>{t('loading')}</Text>
       </View>
     );
   }
@@ -172,7 +174,7 @@ export function CollectionDetailScreen({ route }: Props) {
       <View style={styles.centered}>
         <Text style={styles.errorText}>{collectionsErrorMsg}</Text>
         <TouchableOpacity style={styles.retryButton} onPress={refetch}>
-          <Text style={styles.retryButtonText}>Retry</Text>
+          <Text style={styles.retryButtonText}>{t('actionRetry')}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -181,7 +183,7 @@ export function CollectionDetailScreen({ route }: Props) {
   if (!collection) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.emptyText}>Collection not found.</Text>
+        <Text style={styles.emptyText}>{t('collections:notFound')}</Text>
       </View>
     );
   }
@@ -199,13 +201,13 @@ export function CollectionDetailScreen({ route }: Props) {
             <>
               <Text style={styles.errorText}>{videosErrorMsg}</Text>
               <TouchableOpacity style={styles.retryButton} onPress={refetch}>
-                <Text style={styles.retryButtonText}>Retry</Text>
+                <Text style={styles.retryButtonText}>{t('actionRetry')}</Text>
               </TouchableOpacity>
             </>
           ) : (
             <>
               <ActivityIndicator size="large" />
-              <Text style={styles.loadingText}>Loading…</Text>
+              <Text style={styles.loadingText}>{t('loading')}</Text>
             </>
           )}
         </View>
@@ -231,13 +233,13 @@ export function CollectionDetailScreen({ route }: Props) {
         ListHeaderComponent={
           errorMessage != null ? (
             <View style={styles.errorBox}>
-              <Text style={styles.errorBoxText}>Could not refresh: {errorMessage}</Text>
+              <Text style={styles.errorBoxText}>{t('refreshFailed', { message: errorMessage })}</Text>
             </View>
           ) : null
         }
         ListEmptyComponent={
           <View style={styles.centered}>
-            <Text style={styles.emptyText}>No videos in this collection.</Text>
+            <Text style={styles.emptyText}>{t('collections:emptyVideos')}</Text>
           </View>
         }
         refreshing={refreshing}

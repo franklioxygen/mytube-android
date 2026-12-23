@@ -30,9 +30,25 @@ import {
   normalizeLocaleCode,
   type SupportedLocaleCode,
 } from '../../../app/providers/LanguageProvider';
+import { i18n } from '../../../app/i18n';
 import type { Settings } from '../../../types';
 
 type ThemeValue = 'light' | 'dark' | 'system';
+
+const THEME_LABEL_KEYS = {
+  light: 'settings:themeLight',
+  dark: 'settings:themeDark',
+  system: 'settings:themeSystem',
+} as const satisfies Record<ThemeValue, string>;
+
+function isThemeValue(theme: string): theme is ThemeValue {
+  return Object.hasOwn(THEME_LABEL_KEYS, theme);
+}
+
+const ROLE_LABEL_KEYS = {
+  admin: 'settings:roleAdmin',
+  visitor: 'settings:roleVisitor',
+} as const;
 
 /** `releaseUrl` comes from the server: never let it launch another scheme. */
 function isHttpUrl(url: unknown): url is string {
@@ -94,7 +110,7 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
     settingsQuery.error ?? versionQuery.error
       ? (settingsQuery.error as { message?: string })?.message ??
         (versionQuery.error as { message?: string })?.message ??
-        'Failed to load settings'
+        t('settings:loadFailed')
       : null;
 
   useEffect(() => {
@@ -185,10 +201,11 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
         setLanguage(payload.language);
       }
       queryClient.invalidateQueries({ queryKey: settingsQueryKeys.settings });
-      show('Settings saved.');
+      // The language may just have changed, and this closure's `t` is still the old one.
+      show(i18n.t('settings:saved'));
     },
     onError: (err: { message?: string }) => {
-      showError(err.message ?? 'Failed to save settings');
+      showError(err.message ?? t('settings:saveFailed'));
     },
   });
 
@@ -204,20 +221,20 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
 
   const handleChangeBackendUrl = useCallback(() => {
     Alert.alert(
-      'Change backend URL?',
-      'This signs you out and removes the saved server address from this device.',
+      t('settings:changeBackendTitle'),
+      t('settings:changeBackendMessage'),
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Change', style: 'destructive', onPress: onChangeBackendUrl },
+        { text: t('actionCancel'), style: 'cancel' },
+        { text: t('settings:changeBackendConfirm'), style: 'destructive', onPress: onChangeBackendUrl },
       ]
     );
-  }, [onChangeBackendUrl]);
+  }, [onChangeBackendUrl, t]);
 
   const handleOpenRelease = useCallback(
     (url: string) => {
-      Linking.openURL(url).catch(() => showError('Could not open the release page.'));
+      Linking.openURL(url).catch(() => showError(t('settings:openReleaseFailed')));
     },
-    [showError]
+    [showError, t]
   );
 
   const handleSave = useCallback(() => {
@@ -249,7 +266,7 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
           <View style={styles.errorBanner}>
             <Text style={styles.errorText}>{error}</Text>
             <TouchableOpacity onPress={refetch}>
-              <Text style={styles.retryLink}>Retry</Text>
+              <Text style={styles.retryLink}>{t('actionRetry')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -257,7 +274,9 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
         <View style={[styles.sectionsGrid, isTablet && styles.sectionsGridTablet]}>
           <View style={[styles.section, halfCard]}>
             <Text style={styles.sectionTitle}>{t('account')}</Text>
-            <Text style={styles.role}>Role: {role ?? '—'}</Text>
+            <Text style={styles.role}>
+              {t('settings:role', { role: role != null ? t(ROLE_LABEL_KEYS[role]) : '—' })}
+            </Text>
             <TouchableOpacity style={styles.button} onPress={handleLogout}>
               <Text style={styles.buttonText}>{t('logOut')}</Text>
             </TouchableOpacity>
@@ -266,7 +285,7 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
                 style={[styles.button, styles.buttonDanger]}
                 onPress={handleChangeBackendUrl}
               >
-                <Text style={styles.buttonText}>Change backend URL</Text>
+                <Text style={styles.buttonText}>{t('changeBackendUrl')}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -281,7 +300,7 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
                 accessibilityRole="button"
               >
                 <Text style={styles.languageValue}>{currentLocaleLabel}</Text>
-                <Text style={styles.rowHint}>Tap to change</Text>
+                <Text style={styles.rowHint}>{t('settings:languageHint')}</Text>
               </TouchableOpacity>
             ) : (
               <View style={styles.languageRow}>
@@ -295,21 +314,21 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
               <Text style={styles.sectionTitle}>{t('settings')}</Text>
               {canEdit ? (
                 <>
-                  <Text style={styles.label}>Website name</Text>
+                  <Text style={styles.label}>{t('settings:websiteName')}</Text>
                   <TextInput
                     style={styles.input}
                     value={editWebsiteName}
                     onChangeText={setEditWebsiteName}
                     maxLength={15}
-                    placeholder="Website name"
+                    placeholder={t('settings:websiteName')}
                     placeholderTextColor="#888"
                   />
                   <View style={styles.toggleRow}>
-                    <Text style={styles.toggleLabel}>Auto-play video</Text>
+                    <Text style={styles.toggleLabel}>{t('settings:autoPlay')}</Text>
                     <TouchableOpacity
                       style={[styles.toggleButton, editAutoPlayVideo && styles.toggleButtonActive]}
                       onPress={() => setEditAutoPlayVideo(v => !v)}
-                      accessibilityLabel="Toggle auto-play video"
+                      accessibilityLabel={t('settings:autoPlayToggle')}
                     >
                       <Text
                         style={[
@@ -317,11 +336,11 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
                           editAutoPlayVideo && styles.toggleButtonTextActive,
                         ]}
                       >
-                        {editAutoPlayVideo ? 'On' : 'Off'}
+                        {editAutoPlayVideo ? t('settings:on') : t('settings:off')}
                       </Text>
                     </TouchableOpacity>
                   </View>
-                  <Text style={styles.label}>Theme</Text>
+                  <Text style={styles.label}>{t('settings:theme')}</Text>
                   <View style={styles.themeRow}>
                     {(['light', 'dark', 'system'] as const).map(theme => (
                       <TouchableOpacity
@@ -338,7 +357,7 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
                             editTheme === theme && styles.themeOptionTextActive,
                           ]}
                         >
-                          {theme}
+                          {t(THEME_LABEL_KEYS[theme])}
                         </Text>
                       </TouchableOpacity>
                     ))}
@@ -350,23 +369,29 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
                     <Text style={styles.row}>{settings.websiteName}</Text>
                   )}
                   {settings.theme != null && (
-                    <Text style={styles.row}>Theme: {settings.theme}</Text>
+                    <Text style={styles.row}>
+                      {t('settings:themeValue', {
+                        theme: isThemeValue(settings.theme)
+                          ? t(THEME_LABEL_KEYS[settings.theme])
+                          : settings.theme,
+                      })}
+                    </Text>
                   )}
                 </>
               )}
 
               {canEdit && (
                 <>
-                  <Text style={styles.subsectionTitle}>Cloudflare tunnel</Text>
+                  <Text style={styles.subsectionTitle}>{t('settings:tunnelTitle')}</Text>
                   <View style={styles.toggleRow}>
-                    <Text style={styles.toggleLabel}>Tunnel enabled</Text>
+                    <Text style={styles.toggleLabel}>{t('settings:tunnelEnabled')}</Text>
                     <TouchableOpacity
                       style={[
                         styles.toggleButton,
                         editCloudflaredTunnelEnabled && styles.toggleButtonActive,
                       ]}
                       onPress={() => setEditCloudflaredTunnelEnabled(v => !v)}
-                      accessibilityLabel="Toggle cloudflared tunnel"
+                      accessibilityLabel={t('settings:tunnelToggle')}
                     >
                       <Text
                         style={[
@@ -374,16 +399,16 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
                           editCloudflaredTunnelEnabled && styles.toggleButtonTextActive,
                         ]}
                       >
-                        {editCloudflaredTunnelEnabled ? 'Enabled' : 'Disabled'}
+                        {editCloudflaredTunnelEnabled ? t('settings:enabled') : t('settings:disabled')}
                       </Text>
                     </TouchableOpacity>
                   </View>
-                  <Text style={styles.label}>Cloudflared token</Text>
+                  <Text style={styles.label}>{t('settings:tunnelToken')}</Text>
                   <TextInput
                     style={styles.input}
                     value={editCloudflaredToken}
                     onChangeText={setEditCloudflaredToken}
-                    placeholder="Cloudflared token"
+                    placeholder={t('settings:tunnelToken')}
                     placeholderTextColor="#888"
                     secureTextEntry
                     autoComplete="off"
@@ -408,10 +433,10 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
                     ]}
                     onPress={handleSave}
                     disabled={!canSave}
-                    accessibilityLabel="Save settings"
+                    accessibilityLabel={t('settings:saveLabel')}
                   >
                     <Text style={styles.saveButtonText}>
-                      {updateMutation.isPending ? 'Saving…' : 'Save'}
+                      {updateMutation.isPending ? t('settings:saving') : t('actionSave')}
                     </Text>
                   </TouchableOpacity>
                 </>
@@ -422,14 +447,18 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
           {version != null && (
             <View style={[styles.section, halfCard]}>
               <Text style={styles.sectionTitle}>{t('about')}</Text>
-              <Text style={styles.row}>Current: {version.currentVersion}</Text>
-              <Text style={styles.row}>Latest: {version.latestVersion}</Text>
+              <Text style={styles.row}>
+                {t('settings:currentVersion', { version: version.currentVersion })}
+              </Text>
+              <Text style={styles.row}>
+                {t('settings:latestVersion', { version: version.latestVersion })}
+              </Text>
               {version.hasUpdate && isHttpUrl(version.releaseUrl) && (
                 <TouchableOpacity
                   style={styles.linkButton}
                   onPress={() => handleOpenRelease(version.releaseUrl)}
                 >
-                  <Text style={styles.linkText}>Open release</Text>
+                  <Text style={styles.linkText}>{t('settings:openRelease')}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -472,7 +501,7 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
               style={styles.modalCancel}
               onPress={() => setLanguagePickerVisible(false)}
             >
-              <Text style={styles.modalCancelText}>Cancel</Text>
+              <Text style={styles.modalCancelText}>{t('actionCancel')}</Text>
             </TouchableOpacity>
           </Pressable>
         </Pressable>

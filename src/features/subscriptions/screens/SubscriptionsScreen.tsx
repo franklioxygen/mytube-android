@@ -12,11 +12,21 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { SubscriptionRepository, subscriptionQueryKeys } from '../../../core/repositories';
 import { useCanPoll, usePollingQuery } from '../../../core/utils/polling';
+import { i18n } from '../../../app/i18n';
 import type { Subscription, SubscriptionTask } from '../../../types';
 
 type NormalizedTaskStatus = 'active' | 'paused' | 'completed' | 'cancelled' | 'unknown';
+
+const STATUS_LABEL_KEYS = {
+  active: 'subscriptions:statusActive',
+  paused: 'subscriptions:statusPaused',
+  completed: 'subscriptions:statusCompleted',
+  cancelled: 'subscriptions:statusCancelled',
+  unknown: 'subscriptions:statusUnknown',
+} as const satisfies Record<NormalizedTaskStatus, string>;
 
 function normalizeTaskStatus(status?: string): NormalizedTaskStatus {
   if (status === 'active') return 'active';
@@ -37,7 +47,11 @@ function getSubscriptionLabel(item: Subscription): string {
 }
 
 function getTaskLabel(item: SubscriptionTask): string {
-  return item.playlistName ?? item.author ?? `Task ${item.id}`;
+  return (
+    item.playlistName ??
+    item.author ??
+    i18n.t('subscriptions:untitledTask', { id: item.id })
+  );
 }
 
 function getTaskProgress(item: SubscriptionTask): number | null {
@@ -46,6 +60,7 @@ function getTaskProgress(item: SubscriptionTask): number | null {
 }
 
 export function SubscriptionsScreen() {
+  const { t } = useTranslation();
   const canPoll = useCanPoll();
 
   const tasksQuery = usePollingQuery({
@@ -105,7 +120,7 @@ export function SubscriptionsScreen() {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" />
-        <Text style={styles.loadingText}>Loading subscriptions…</Text>
+        <Text style={styles.loadingText}>{t('subscriptions:loading')}</Text>
       </View>
     );
   }
@@ -120,23 +135,25 @@ export function SubscriptionsScreen() {
     >
       {refreshError != null && (
         <View style={styles.errorBox}>
-          <Text style={styles.errorText}>Could not refresh: {refreshError.message}</Text>
+          <Text style={styles.errorText}>
+            {t('refreshFailed', { message: refreshError.message })}
+          </Text>
         </View>
       )}
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Tasks</Text>
+        <Text style={styles.sectionTitle}>{t('subscriptions:tasks')}</Text>
         {tasksQuery.data !== undefined && (
           <Text style={styles.sectionMeta}>
-            active {summary.active} | paused {summary.paused} | completed {summary.completed} | cancelled {summary.cancelled} | unknown {summary.unknown}
+            {t('subscriptions:taskSummary', summary)}
           </Text>
         )}
         {tasksQuery.data === undefined ? (
           <Text style={tasksQuery.error != null ? styles.errorText : styles.emptyText}>
-            {tasksQuery.error?.message ?? 'Loading…'}
+            {tasksQuery.error?.message ?? t('loading')}
           </Text>
         ) : tasks.length === 0 ? (
-          <Text style={styles.emptyText}>No active subscription tasks.</Text>
+          <Text style={styles.emptyText}>{t('subscriptions:emptyTasks')}</Text>
         ) : (
           tasks.map((task, index) => {
             const status = normalizeTaskStatus(task.status);
@@ -146,14 +163,24 @@ export function SubscriptionsScreen() {
             return (
               <View key={`${task.id}-${index}`} style={styles.card}>
                 <Text style={styles.cardTitle}>{getTaskLabel(task)}</Text>
-                <Text style={styles.cardMeta}>Status: {status}</Text>
+                <Text style={styles.cardMeta}>
+                  {t('subscriptions:status', { status: t(STATUS_LABEL_KEYS[status]) })}
+                </Text>
                 {progress != null && (
-                  <Text style={styles.cardMeta}>Progress: {progress}%</Text>
+                  <Text style={styles.cardMeta}>
+                    {t('subscriptions:progress', { percent: progress })}
+                  </Text>
                 )}
                 {typeof task.failedCount === 'number' && (
-                  <Text style={styles.cardMeta}>Failed: {task.failedCount}</Text>
+                  <Text style={styles.cardMeta}>
+                    {t('subscriptions:failed', { failed: task.failedCount })}
+                  </Text>
                 )}
-                {updatedAt != null && <Text style={styles.cardMeta}>Updated: {updatedAt}</Text>}
+                {updatedAt != null && (
+                  <Text style={styles.cardMeta}>
+                    {t('subscriptions:updated', { time: updatedAt })}
+                  </Text>
+                )}
                 {error ? <Text style={styles.cardError}>{error}</Text> : null}
               </View>
             );
@@ -162,24 +189,32 @@ export function SubscriptionsScreen() {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Subscriptions</Text>
+        <Text style={styles.sectionTitle}>{t('subscriptions')}</Text>
         {subscriptionsQuery.data === undefined ? (
           <Text style={subscriptionsQuery.error != null ? styles.errorText : styles.emptyText}>
-            {subscriptionsQuery.error?.message ?? 'Loading…'}
+            {subscriptionsQuery.error?.message ?? t('loading')}
           </Text>
         ) : subscriptions.length === 0 ? (
-          <Text style={styles.emptyText}>No subscriptions found.</Text>
+          <Text style={styles.emptyText}>{t('subscriptions:emptySubscriptions')}</Text>
         ) : (
           subscriptions.map((subscriptionItem, index) => (
             <View key={`${subscriptionItem.id}-${index}`} style={styles.card}>
               <Text style={styles.cardTitle}>{getSubscriptionLabel(subscriptionItem)}</Text>
-              <Text style={styles.cardMeta}>Paused: {subscriptionItem.paused ? 'yes' : 'no'}</Text>
+              <Text style={styles.cardMeta}>
+                {subscriptionItem.paused
+                  ? t('subscriptions:pausedYes')
+                  : t('subscriptions:pausedNo')}
+              </Text>
               {typeof subscriptionItem.downloadCount === 'number' && (
-                <Text style={styles.cardMeta}>Downloaded: {subscriptionItem.downloadCount}</Text>
+                <Text style={styles.cardMeta}>
+                  {t('subscriptions:downloaded', { downloaded: subscriptionItem.downloadCount })}
+                </Text>
               )}
               {formatTimestamp(subscriptionItem.lastCheck) != null && (
                 <Text style={styles.cardMeta}>
-                  Last check: {formatTimestamp(subscriptionItem.lastCheck)}
+                  {t('subscriptions:lastCheck', {
+                    time: formatTimestamp(subscriptionItem.lastCheck),
+                  })}
                 </Text>
               )}
             </View>

@@ -15,6 +15,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { DownloadRepository, downloadQueryKeys } from '../../../core/repositories';
 import { useCanPoll, usePollingQuery } from '../../../core/utils/polling';
+import { i18n } from '../../../app/i18n';
 import type { DownloadHistoryItem, DownloadInfo } from '../../../types';
 
 /** The backend reports progress as a percentage, so 0.5 means 0.5%. */
@@ -47,7 +48,26 @@ function formatTimestamp(ts?: number): string | null {
 }
 
 function getDownloadTitle(item: DownloadInfo | DownloadHistoryItem): string {
-  return item.title ?? `Download ${item.id}`;
+  return item.title ?? i18n.t('downloads:untitled', { id: item.id });
+}
+
+const STATUS_LABEL_KEYS = {
+  active: 'downloads:statusActive',
+  queued: 'downloads:statusQueued',
+  success: 'downloads:statusSuccess',
+  failed: 'downloads:statusFailed',
+  partial: 'downloads:statusPartial',
+  skipped: 'downloads:statusSkipped',
+  deleted: 'downloads:statusDeleted',
+  pending_retry: 'downloads:statusPendingRetry',
+  unknown: 'downloads:statusUnknown',
+} as const;
+
+/** A status this app does not know yet is shown as the backend sent it. */
+function getStatusLabel(status: string): string {
+  return Object.hasOwn(STATUS_LABEL_KEYS, status)
+    ? i18n.t(STATUS_LABEL_KEYS[status as keyof typeof STATUS_LABEL_KEYS])
+    : status;
 }
 
 function getItemKey(item: ListItem, index: number): string {
@@ -206,7 +226,10 @@ export function DownloadsScreen() {
             <Text style={styles.sectionTitle}>{s.title}</Text>
             {s.kind === 'queue' && s.loaded && (
               <Text style={styles.sectionMeta}>
-                Active: {activeDownloads.length} | Queued: {queuedDownloads.length}
+                {t('downloads:queueSummary', {
+                  active: activeDownloads.length,
+                  queued: queuedDownloads.length,
+                })}
               </Text>
             )}
             {!s.loaded && (
@@ -230,7 +253,7 @@ export function DownloadsScreen() {
         if (s.total > shown) {
           return (
             <Text style={styles.sectionFooter}>
-              Showing {shown} of {s.total}…
+              {t('downloads:showing', { shown, total: s.total })}
             </Text>
           );
         }
@@ -244,12 +267,16 @@ export function DownloadsScreen() {
           return (
             <View style={styles.card}>
               <Text style={styles.cardTitle}>{getDownloadTitle(queueItem)}</Text>
-              <Text style={styles.cardMeta}>Status: {queueItem._kind}</Text>
+              <Text style={styles.cardMeta}>
+                {t('downloads:status', { status: getStatusLabel(queueItem._kind) })}
+              </Text>
               {queueItem._kind === 'active' && progress != null && (
-                <Text style={styles.cardMeta}>Progress: {progress}</Text>
+                <Text style={styles.cardMeta}>{t('downloads:progress', { progress })}</Text>
               )}
               {queueItem._kind === 'active' && queueItem.speed != null && (
-                <Text style={styles.cardMeta}>Speed: {queueItem.speed}</Text>
+                <Text style={styles.cardMeta}>
+                  {t('downloads:speed', { speed: queueItem.speed })}
+                </Text>
               )}
             </View>
           );
@@ -261,8 +288,14 @@ export function DownloadsScreen() {
         return (
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{getDownloadTitle(historyItem)}</Text>
-            <Text style={styles.cardMeta}>Status: {historyItem.status ?? 'unknown'}</Text>
-            {at != null && <Text style={styles.cardMeta}>Finished: {at}</Text>}
+            <Text style={styles.cardMeta}>
+              {t('downloads:status', {
+                status: getStatusLabel(historyItem.status ?? 'unknown'),
+              })}
+            </Text>
+            {at != null && (
+              <Text style={styles.cardMeta}>{t('downloads:finished', { time: at })}</Text>
+            )}
             {error != null && (
               <Text style={styles.cardError}>
                 {skippedFragments != null

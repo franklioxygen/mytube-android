@@ -7,6 +7,7 @@ import { LanguageProvider } from '../../../src/app/providers/LanguageProvider';
 import { SettingsScreen } from '../../../src/features/settings/screens/SettingsScreen';
 import * as settingsEndpoints from '../../../src/core/api/endpoints/settings';
 
+const mockShow = jest.fn();
 const mockAuth = {
   role: 'admin' as 'admin' | 'visitor' | null,
   loading: false,
@@ -21,7 +22,7 @@ jest.mock('../../../src/core/api/endpoints/settings');
 jest.mock('../../../src/app/providers', () => ({
   useLanguage: jest.requireActual('../../../src/app/providers/LanguageProvider')
     .useLanguage,
-  useSnackbar: () => ({ show: jest.fn(), showError: jest.fn() }),
+  useSnackbar: () => ({ show: mockShow, showError: jest.fn() }),
 }));
 
 const api = jest.mocked(settingsEndpoints);
@@ -122,6 +123,7 @@ describe('SettingsScreen', () => {
 
     expect(api.updateSettings).toHaveBeenCalledWith({ language: 'es' });
     expect(i18n.language).toBe('es');
+    expect(mockShow).toHaveBeenCalledWith('Ajustes guardados.');
     expect(seen).not.toContain('en');
     expect(queryClient.getQueryData(['settings'])).toMatchObject({
       language: 'es',

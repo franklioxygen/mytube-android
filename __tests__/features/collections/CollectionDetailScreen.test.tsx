@@ -2,6 +2,7 @@ import React from 'react';
 import { Alert } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import '../../../src/app/i18n';
 import { CollectionDetailScreen } from '../../../src/features/collections/screens/CollectionDetailScreen';
 
 const mockRepo = {

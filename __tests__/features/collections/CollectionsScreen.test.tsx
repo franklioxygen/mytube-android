@@ -1,6 +1,7 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import '../../../src/app/i18n';
 import { CollectionsScreen } from '../../../src/features/collections/screens/CollectionsScreen';
 
 const mockRepo = {
@@ -102,7 +103,7 @@ describe('CollectionsScreen', () => {
       { id: 'v2', title: 'Hidden', visibility: 0 },
     ]);
     await renderScreen();
-    expect(screen.getByText('1 videos')).toBeTruthy();
+    expect(screen.getByText('1 video')).toBeTruthy();
   });
 
   test('does not load the video list for an admin, and reports a failed refresh', async () => {

@@ -13,6 +13,7 @@ import {
   ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { MainStackParamList } from '../../../app/navigation/RootNavigator';
 import { VideoCard } from '../../../app/components/VideoCard';
@@ -31,6 +32,7 @@ function toSearchText(video: Video): string {
 }
 
 export function SearchScreen({ route, navigation }: Props) {
+  const { t } = useTranslation();
   const { width, height } = useWindowDimensions();
   const numColumns = getVideoCardColumns(width, height);
   const isGrid = numColumns > 1;
@@ -63,14 +65,14 @@ export function SearchScreen({ route, navigation }: Props) {
 
   const errorMessage =
     error != null
-      ? (error as { message?: string }).message ?? 'Failed to load videos'
+      ? (error as { message?: string }).message ?? t('search:loadFailed')
       : null;
 
   if (loading) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" />
-        <Text style={styles.subtitle}>Loading videos…</Text>
+        <Text style={styles.subtitle}>{t('search:loading')}</Text>
       </View>
     );
   }
@@ -80,7 +82,7 @@ export function SearchScreen({ route, navigation }: Props) {
       <View style={styles.centered}>
         <Text style={styles.errorText}>{errorMessage}</Text>
         <TouchableOpacity style={styles.retryButton} onPress={() => refetch()}>
-          <Text style={styles.retryButtonText}>Retry</Text>
+          <Text style={styles.retryButtonText}>{t('actionRetry')}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -93,12 +95,12 @@ export function SearchScreen({ route, navigation }: Props) {
           style={styles.input}
           value={searchText}
           onChangeText={setSearchText}
-          placeholder="Search videos"
+          placeholder={t('searchVideosPlaceholder')}
           placeholderTextColor="#888"
           returnKeyType="search"
         />
         <Text style={styles.resultMeta}>
-          {results.length} result{results.length === 1 ? '' : 's'}
+          {t('search:resultCount', { count: results.length })}
         </Text>
       </View>
 
@@ -110,14 +112,14 @@ export function SearchScreen({ route, navigation }: Props) {
         ListHeaderComponent={
           errorMessage != null ? (
             <View style={styles.errorBox}>
-              <Text style={styles.errorBoxText}>Could not refresh: {errorMessage}</Text>
+              <Text style={styles.errorBoxText}>{t('refreshFailed', { message: errorMessage })}</Text>
             </View>
           ) : null
         }
         ListEmptyComponent={
           <View style={styles.centered}>
             <Text style={styles.subtitle}>
-              {normalizedQuery ? 'No matches found.' : 'No videos available.'}
+              {normalizedQuery ? t('search:noMatches') : t('search:noVideos')}
             </Text>
           </View>
         }
