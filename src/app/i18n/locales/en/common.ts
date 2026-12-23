@@ -1,0 +1,62 @@
+const common = {
+  appName: 'MyTube',
+  home: 'Videos',
+  downloads: 'Downloads',
+  subscriptions: 'Subscriptions',
+  collections: 'Collections',
+  settings: 'Settings',
+  video: 'Video',
+  collection: 'Collection',
+  author: 'Author',
+  manage: 'Manage',
+  search: 'Search',
+  instruction: 'Instruction',
+  account: 'Account',
+  about: 'About',
+  logOut: 'Log out',
+  loading: 'Loading…',
+  language: 'Language',
+  languageEn: 'English',
+  languageEs: 'Español',
+  languageZh: '中文',
+
+  tabAllVideos: 'ALL VIDEOS',
+  tabCollections: 'COLLECTIONS',
+  tabHistory: 'HISTORY',
+
+  emptyCollections: 'No collections yet.',
+  emptyHistory: 'No history yet.',
+  emptyDownloadQueue: 'No active or queued downloads.',
+  emptyDownloadHistory: 'No download history yet.',
+  emptyVideos: 'No videos found.',
+
+  modalAddToCollection: 'Add to collection',
+  modalPlaybackSpeed: 'Playback speed',
+  modalDeleteVideoTitle: 'Delete video?',
+  modalDeleteCollectionTitle: 'Delete collection?',
+  modalTagsTitle: 'Edit tags',
+
+  actionSave: 'Save',
+  actionCancel: 'Cancel',
+  actionDelete: 'Delete',
+  actionRetry: 'Retry',
+  actionBack: 'Back',
+  clear: 'Clear',
+
+  sectionQueue: 'Queue',
+  sectionHistory: 'History',
+  loadingDownloads: 'Loading downloads…',
+  refreshFailed: 'Could not refresh: {{message}}',
+  downloadIncomplete: 'Saved with missing content ({{count}} fragments skipped).',
+  searchVideosPlaceholder: 'Search videos',
+  menu: 'Menu',
+  goToHome: 'Go to home',
+
+  startupSlow:
+    'Startup is taking longer than expected. Check backend URL/server and retry.',
+  startupFailed: 'Could not connect to the server. Check that it is running, then retry.',
+  retryStartup: 'Retry startup',
+  changeBackendUrl: 'Change backend URL',
+};
+
+export default common;

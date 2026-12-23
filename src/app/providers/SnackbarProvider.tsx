@@ -4,7 +4,6 @@
 
 import React, { createContext, useCallback, useContext, useState } from 'react';
 import { Snackbar } from 'react-native-paper';
-import { StyleSheet } from 'react-native';
 
 interface SnackbarContextValue {
   show: (message: string, options?: { duration?: number }) => void;
@@ -39,7 +38,6 @@ export function SnackbarProvider({ children }: { children: React.ReactNode }) {
         visible={visible}
         onDismiss={onDismiss}
         duration={duration}
-        style={styles.snackbar}
       >
         {message}
       </Snackbar>
@@ -52,9 +50,3 @@ export function useSnackbar(): SnackbarContextValue {
   if (!ctx) throw new Error('useSnackbar must be used within SnackbarProvider');
   return ctx;
 }
-
-const styles = StyleSheet.create({
-  snackbar: {
-    backgroundColor: '#333',
-  },
-});
