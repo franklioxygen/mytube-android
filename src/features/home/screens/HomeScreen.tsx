@@ -30,6 +30,12 @@ import { getVideoCardColumns } from '../../../core/utils/layout';
 import { useAuth } from '../../../core/auth/AuthContext';
 import { useSidebar } from '../context/SidebarContext';
 import { HomeSidebar } from '../components/HomeSidebar';
+import {
+  createRandomRank,
+  getProgressPercent,
+  shuffleByRank,
+  type RandomRank,
+} from '../utils/videoList';
 import type { MainStackParamList } from '../../../app/navigation/RootNavigator';
 import type { Video, Collection } from '../../../types';
 
@@ -106,7 +112,7 @@ function formatVideoCardMeta(video: Video): string | null {
   return parts.length > 0 ? parts.join(' ') : null;
 }
 
-function applySort(videos: Video[], option: SortOption): Video[] {
+function applySort(videos: Video[], option: SortOption, randomRank: RandomRank): Video[] {
   const arr = [...videos];
   switch (option) {
     case 'date_added_newest':
@@ -124,7 +130,7 @@ function applySort(videos: Video[], option: SortOption): Video[] {
     case 'create_date_oldest':
       return arr.sort((a, b) => toMs(a.date) - toMs(b.date));
     case 'random':
-      return arr.sort(() => Math.random() - 0.5);
+      return shuffleByRank(arr, randomRank);
   }
 }
 
@@ -146,6 +152,29 @@ function filterVisibleForRole(videos: Video[], role: 'admin' | 'visitor' | null)
   return videos.filter(v => v.visibility !== 0);
 }
 
+// ─── Load error ───────────────────────────────────────────────────────────────
+
+function LoadError({
+  error,
+  fallback,
+  onRetry,
+}: {
+  error: unknown;
+  fallback: string;
+  onRetry: () => void;
+}) {
+  return (
+    <View style={styles.centered}>
+      <Text style={styles.errorText}>
+        {(error as { message?: string }).message ?? fallback}
+      </Text>
+      <TouchableOpacity style={styles.retryButton} onPress={onRetry} accessibilityRole="button">
+        <Text style={styles.retryButtonText}>Retry</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 // ─── Sort dropdown ────────────────────────────────────────────────────────────
 
 function SortDropdown({
@@ -161,8 +190,14 @@ function SortDropdown({
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <TouchableOpacity style={dropStyles.backdrop} onPress={onClose} activeOpacity={1}>
-        <TouchableOpacity style={dropStyles.panel} activeOpacity={1}>
+      <TouchableOpacity
+        style={dropStyles.backdrop}
+        onPress={onClose}
+        activeOpacity={1}
+        accessibilityRole="button"
+        accessibilityLabel="Close sort menu"
+      >
+        <TouchableOpacity style={dropStyles.panel} activeOpacity={1} accessible={false}>
           {SORT_OPTIONS.map(opt => {
             const active = opt.value === sortOption;
             return (
@@ -171,6 +206,8 @@ function SortDropdown({
                 style={[dropStyles.row, active && dropStyles.rowActive]}
                 onPress={() => { onSelect(opt.value); onClose(); }}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
               >
                 <MaterialIcons
                   name={opt.icon}
@@ -248,6 +285,7 @@ function CollectionsTab() {
     data: collections = [],
     isLoading,
     isRefetching,
+    error,
     refetch,
   } = useQuery({
     queryKey: collectionQueryKeys.all,
@@ -275,6 +313,12 @@ function CollectionsTab() {
 
   if (isLoading && collections.length === 0) {
     return <View style={styles.centered}><ActivityIndicator size="large" /></View>;
+  }
+
+  if (error != null && collections.length === 0) {
+    return (
+      <LoadError error={error} fallback="Failed to load collections" onRetry={() => refetch()} />
+    );
   }
 
   return (
@@ -313,9 +357,11 @@ const colStyles = StyleSheet.create({
 function HistoryTab({
   onVideoPress,
   sortOption,
+  randomRank,
 }: {
   onVideoPress: (id: string) => void;
   sortOption: SortOption;
+  randomRank: RandomRank;
 }) {
   const { role } = useAuth();
   const { width, height } = useWindowDimensions();
@@ -329,6 +375,7 @@ function HistoryTab({
     data: videos = [],
     isLoading,
     isRefetching,
+    error,
     refetch,
   } = useQuery({
     queryKey: videoQueryKeys.all,
@@ -346,12 +393,13 @@ function HistoryTab({
           : (a.lastPlayedAt ?? 0) - (b.lastPlayedAt ?? 0)
       );
     }
-    return applySort(watched, sortOption);
-  }, [videos, role, sortOption]);
+    return applySort(watched, sortOption, randomRank);
+  }, [videos, role, sortOption, randomRank]);
 
   const renderItem = useCallback(
     ({ item }: { item: Video }) => {
       const thumb = getThumbnailUrl(item);
+      const progressPercent = getProgressPercent(item.progress, item.duration);
       return (
         <View style={[styles.cardWrap, isGrid && { width: cardWidth }]}>
           <TouchableOpacity style={styles.card} onPress={() => onVideoPress(item.id)} activeOpacity={0.7}>
@@ -368,14 +416,9 @@ function HistoryTab({
                   <Text style={styles.durationText}>{formatDuration(item.duration)}</Text>
                 </View>
               )}
-              {item.progress != null && item.duration != null && (
+              {progressPercent != null && (
                 <View style={styles.progressBar}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      { width: `${Math.min(100, (item.progress / Number(item.duration)) * 100)}%` },
-                    ]}
-                  />
+                  <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
                 </View>
               )}
             </View>
@@ -396,6 +439,10 @@ function HistoryTab({
     return <View style={styles.centered}><ActivityIndicator size="large" /></View>;
   }
 
+  if (error != null && videos.length === 0) {
+    return <LoadError error={error} fallback="Failed to load history" onRetry={() => refetch()} />;
+  }
+
   return (
     <FlatList
       key={`history-${numColumns}`}
@@ -412,6 +459,12 @@ function HistoryTab({
   );
 }
 
+// Extend the toolbar's small controls towards 48dp without overlapping each other.
+const SIDEBAR_TOGGLE_HIT_SLOP = { top: 8, bottom: 8, left: 10, right: 8 };
+const TAB_HIT_SLOP = { top: 10, bottom: 10, left: 4, right: 4 };
+const SORT_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
+const FILTER_CLEAR_HIT_SLOP = { top: 8, bottom: 8, left: 14, right: 14 };
+
 // ─── Main HomeScreen ──────────────────────────────────────────────────────────
 
 export function HomeScreen({ onVideoPress }: HomeScreenProps) {
@@ -426,6 +479,7 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('videos');
   const [sortOption, setSortOption] = useState<SortOption>('date_added_newest');
+  const [randomRank, setRandomRank] = useState<RandomRank>(() => createRandomRank());
   const [sortDropdownVisible, setSortDropdownVisible] = useState(false);
   const { filter, setFilter, isOpen, toggle } = useSidebar();
 
@@ -448,13 +502,20 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
       : filter.type === 'tag'
       ? visible.filter(v => v.tags?.includes(filter.value))
       : visible.filter(v => v.author === filter.value);
-    return applySort(filtered, sortOption);
-  }, [videos, role, filter, sortOption]);
+    return applySort(filtered, sortOption, randomRank);
+  }, [videos, role, filter, sortOption, randomRank]);
 
-  const errorMessage =
-    error != null
-      ? (error as { message?: string }).message ?? 'Failed to load videos'
-      : null;
+  const handleSortSelect = useCallback((option: SortOption) => {
+    // Picking the shuffle, again or for the first time, is what asks for a new order.
+    if (option === 'random') setRandomRank(() => createRandomRank());
+    setSortOption(option);
+  }, []);
+
+  const tabLabels: Record<ActiveTab, string> = {
+    videos: t('tabAllVideos'),
+    collections: t('tabCollections'),
+    history: t('tabHistory'),
+  };
 
   const renderItem = useCallback(
     ({ item }: { item: Video }) => {
@@ -512,13 +573,16 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
         <TouchableOpacity
           style={[styles.sidebarToggle, isOpen && styles.sidebarToggleActive]}
           onPress={toggle}
+          hitSlop={SIDEBAR_TOGGLE_HIT_SLOP}
+          accessibilityRole="button"
           accessibilityLabel="Toggle sidebar"
+          accessibilityState={{ expanded: isOpen }}
         >
           <View style={styles.sidebarIcon}>
             <View style={[styles.sidebarIconLeft, isOpen && styles.sidebarIconLeftActive]} />
             <View style={styles.sidebarIconLines}>
               <View style={[styles.sidebarIconLine, isOpen && styles.sidebarIconLineActive]} />
-              <View style={[styles.sidebarIconLine, isOpen && styles.sidebarIconLineActive, { width: 8 }]} />
+              <View style={[styles.sidebarIconLine, styles.sidebarIconLineShort, isOpen && styles.sidebarIconLineActive]} />
               <View style={[styles.sidebarIconLine, isOpen && styles.sidebarIconLineActive]} />
             </View>
           </View>
@@ -535,27 +599,27 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
               style={[styles.tab, active && styles.tabActive]}
               onPress={() => setActiveTab(tab)}
               activeOpacity={0.7}
+              hitSlop={TAB_HIT_SLOP}
+              accessibilityRole="tab"
+              accessibilityLabel={tabLabels[tab]}
+              accessibilityState={{ selected: active }}
             >
               {width < 500 ? (
                 tab === 'videos' ? (
                   // Play triangle
-                  <View style={{ width: 0, height: 0, borderStyle: 'solid', borderLeftWidth: 11, borderTopWidth: 7, borderBottomWidth: 7, borderLeftColor: iconColor, borderTopColor: 'transparent', borderBottomColor: 'transparent' }} />
+                  <View style={[styles.playIcon, { borderLeftColor: iconColor }]} />
                 ) : tab === 'collections' ? (
                   // 2×2 grid
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: 13, gap: 2 }}>
-                    {[0,1,2,3].map(i => <View key={i} style={{ width: 5, height: 5, borderRadius: 1, backgroundColor: iconColor }} />)}
+                  <View style={styles.gridIcon}>
+                    {[0,1,2,3].map(i => <View key={i} style={[styles.gridIconCell, { backgroundColor: iconColor }]} />)}
                   </View>
                 ) : (
                   // Clock circle
-                  <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: iconColor }} />
+                  <View style={[styles.clockIcon, { borderColor: iconColor }]} />
                 )
               ) : (
                 <Text style={[styles.tabText, active && styles.tabTextActive]}>
-                  {tab === 'videos'
-                    ? t('tabAllVideos')
-                    : tab === 'collections'
-                    ? t('tabCollections')
-                    : t('tabHistory')}
+                  {tabLabels[tab]}
                 </Text>
               )}
             </TouchableOpacity>
@@ -565,6 +629,8 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
         <TouchableOpacity
           style={[styles.sortButton, sortDropdownVisible && styles.sortButtonActive]}
           onPress={() => setSortDropdownVisible(true)}
+          hitSlop={SORT_HIT_SLOP}
+          accessibilityRole="button"
           accessibilityLabel="Sort"
         >
           <MaterialIcons
@@ -581,7 +647,13 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
           <Text style={styles.filterBannerText}>
             {filter.type === 'tag' ? `Tag: ${filter.value}` : `Author: ${filter.value}`}
           </Text>
-          <TouchableOpacity onPress={() => setFilter(null)} style={styles.filterClear}>
+          <TouchableOpacity
+            onPress={() => setFilter(null)}
+            style={styles.filterClear}
+            hitSlop={FILTER_CLEAR_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel="Clear filter"
+          >
             <Text style={styles.filterClearText}>✕ Clear</Text>
           </TouchableOpacity>
         </View>
@@ -591,19 +663,14 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
       {activeTab === 'collections' ? (
         <CollectionsTab />
       ) : activeTab === 'history' ? (
-        <HistoryTab onVideoPress={onVideoPress} sortOption={sortOption} />
+        <HistoryTab onVideoPress={onVideoPress} sortOption={sortOption} randomRank={randomRank} />
       ) : loading && displayVideos.length === 0 ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" />
           <Text style={styles.loadingText}>Loading videos…</Text>
         </View>
-      ) : errorMessage != null && displayVideos.length === 0 ? (
-        <View style={styles.centered}>
-          <Text style={styles.errorText}>{errorMessage}</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={() => refetch()}>
-            <Text style={styles.retryButtonText}>Retry</Text>
-          </TouchableOpacity>
-        </View>
+      ) : error != null && videos.length === 0 ? (
+        <LoadError error={error} fallback="Failed to load videos" onRetry={() => refetch()} />
       ) : (
         <FlatList
           key={`home-videos-${numColumns}`}
@@ -615,16 +682,18 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
           columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}
           refreshing={refreshing}
           onRefresh={() => refetch()}
+          ListEmptyComponent={<Text style={styles.emptyText}>{t('emptyVideos')}</Text>}
         />
       )}
 
-      <HomeSidebar />
+      {/* Tags and authors only filter the videos tab, so they are only offered there. */}
+      <HomeSidebar showFilters={activeTab === 'videos'} />
 
       <SortDropdown
         visible={sortDropdownVisible}
         onClose={() => setSortDropdownVisible(false)}
         sortOption={sortOption}
-        onSelect={setSortOption}
+        onSelect={handleSortSelect}
       />
     </View>
   );
@@ -714,6 +783,9 @@ const styles = StyleSheet.create({
     borderRadius: 1,
     backgroundColor: '#666',
   },
+  sidebarIconLineShort: {
+    width: 8,
+  },
   sidebarIconLineActive: {
     backgroundColor: '#0a7ea4',
   },
@@ -740,6 +812,33 @@ const styles = StyleSheet.create({
   },
   tabTextActive: {
     color: '#0a7ea4',
+  },
+  playIcon: {
+    width: 0,
+    height: 0,
+    borderStyle: 'solid',
+    borderLeftWidth: 11,
+    borderTopWidth: 7,
+    borderBottomWidth: 7,
+    borderTopColor: 'transparent',
+    borderBottomColor: 'transparent',
+  },
+  gridIcon: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    width: 13,
+    gap: 2,
+  },
+  gridIconCell: {
+    width: 5,
+    height: 5,
+    borderRadius: 1,
+  },
+  clockIcon: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 2,
   },
 
   sortButton: {

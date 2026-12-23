@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  BackHandler,
   Image,
   ScrollView,
   StyleSheet,
@@ -8,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -35,7 +36,14 @@ function SectionHeader({
   onToggle: () => void;
 }) {
   return (
-    <TouchableOpacity style={styles.sectionHeader} onPress={onToggle} activeOpacity={0.7}>
+    <TouchableOpacity
+      style={styles.sectionHeader}
+      onPress={onToggle}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ expanded }}
+    >
       <Text style={styles.sectionTitle}>{title}</Text>
       <Text style={styles.chevron}>{expanded ? '▲' : '▼'}</Text>
     </TouchableOpacity>
@@ -135,6 +143,9 @@ function TagsSection({ onSelectFilter }: { onSelectFilter: (tag: string | null) 
                     style={[styles.tagChip, active && styles.tagChipActive]}
                     onPress={() => onSelectFilter(active ? null : tag)}
                     activeOpacity={0.7}
+                    hitSlop={4}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
                   >
                     <Text style={[styles.tagChipText, active && styles.tagChipTextActive]}>
                       {tag}
@@ -206,6 +217,9 @@ function AuthorsSection({ onSelectFilter }: { onSelectFilter: (author: string | 
                   style={[styles.authorRow, active && styles.authorRowActive]}
                   onPress={() => handlePress(name)}
                   activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={name}
+                  accessibilityState={{ selected: active }}
                 >
                   {avatarUri ? (
                     <Image source={{ uri: avatarUri }} style={styles.avatar} />
@@ -229,7 +243,7 @@ function AuthorsSection({ onSelectFilter }: { onSelectFilter: (author: string | 
 
 // ─── Main sidebar ─────────────────────────────────────────────────────────────
 
-export function HomeSidebar() {
+export function HomeSidebar({ showFilters }: { showFilters: boolean }) {
   const { isOpen, close, setFilter } = useSidebar();
   const slideAnim = useRef(new Animated.Value(-SIDEBAR_WIDTH)).current;
   const backdropAnim = useRef(new Animated.Value(0)).current;
@@ -262,9 +276,24 @@ export function HomeSidebar() {
           duration: 200,
           useNativeDriver: true,
         }),
-      ]).start(() => setMounted(false));
+      ]).start(({ finished }) => {
+        // Reopening interrupts this animation; the panel must stay mounted then.
+        if (finished) setMounted(false);
+      });
     }
   }, [isOpen, slideAnim, backdropAnim]);
+
+  // Only while focused: another screen may be pushed on top with the sidebar still open.
+  useFocusEffect(
+    useCallback(() => {
+      if (!isOpen) return undefined;
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        close();
+        return true;
+      });
+      return () => subscription.remove();
+    }, [isOpen, close])
+  );
 
   const handleTagFilter = useCallback(
     (tag: string | null) => {
@@ -291,7 +320,13 @@ export function HomeSidebar() {
         style={[styles.backdrop, { opacity: backdropAnim }]}
         pointerEvents={isOpen ? 'auto' : 'none'}
       >
-        <TouchableOpacity style={StyleSheet.absoluteFillObject} onPress={close} activeOpacity={1} />
+        <TouchableOpacity
+          style={StyleSheet.absoluteFillObject}
+          onPress={close}
+          activeOpacity={1}
+          accessibilityRole="button"
+          accessibilityLabel="Close sidebar"
+        />
       </Animated.View>
 
       {/* Panel */}
@@ -300,11 +335,15 @@ export function HomeSidebar() {
       >
         <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
           <CollectionsSection onNavigate={close} />
-          <View style={styles.divider} />
-          <TagsSection onSelectFilter={handleTagFilter} />
-          <View style={styles.divider} />
-          <AuthorsSection onSelectFilter={handleAuthorFilter} />
-          <View style={{ height: 32 }} />
+          {showFilters && (
+            <>
+              <View style={styles.divider} />
+              <TagsSection onSelectFilter={handleTagFilter} />
+              <View style={styles.divider} />
+              <AuthorsSection onSelectFilter={handleAuthorFilter} />
+            </>
+          )}
+          <View style={styles.bottomSpacer} />
         </ScrollView>
       </Animated.View>
     </View>
@@ -453,6 +492,9 @@ const styles = StyleSheet.create({
   authorNameActive: {
     color: '#0a7ea4',
     fontWeight: '600',
+  },
+  bottomSpacer: {
+    height: 32,
   },
   divider: {
     height: 1,
