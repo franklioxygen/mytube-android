@@ -39,6 +39,8 @@ Use your MyTube server's LAN IP directly: `http://192.168.X.X:5551`.
 - This is fine for testing but won't work when you're away from home.
 - HTTP is acceptable here because the traffic stays inside your LAN. The app accepts `http://` for private IP addresses (including Tailscale's `100.64.0.0/10`), single-word hostnames such as `http://nas:5551`, and names ending in `.local`, `.lan`, `.home`, `.internal`, `.localdomain` or `.home.arpa`. Any other address needs HTTPS.
 
+**What the HTTPS rule does not cover.** The app checks each address before it connects: `http://` is refused outside your local network, and refused everywhere if your backend uses HTTPS. It cannot check redirects. If your server, a proxy or your cloud storage redirects a request to an `http://` address, Android follows it and that transfer is unencrypted. Serve cloud storage (OpenList) over HTTPS, and don't redirect HTTPS to HTTP.
+
 ### C) Android emulator (developers)
 
 If you're running the app in an Android emulator with MyTube on the same machine, use the special host address `10.0.2.2`:
@@ -47,7 +49,9 @@ If you're running the app in an Android emulator with MyTube on the same machine
 http://10.0.2.2:5551
 ```
 
-`10.0.2.2` is how the emulator reaches `localhost` on its host.
+`10.0.2.2` is how the emulator reaches `localhost` on its host. On an emulator the app replaces `localhost` and `127.0.0.1` with it.
+
+On a real device `localhost` means the device itself. Use it if MyTube runs on the device, or after forwarding the port from your computer with `adb reverse tcp:5551 tcp:5551`.
 
 ---
 

@@ -5,7 +5,12 @@ import {
   __shouldTriggerReauthForTests,
   api,
   apiGet,
+  apiPost,
 } from '../../../src/core/api/client';
+import {
+  getRuntimeApiBaseUrl,
+  setRuntimeApiBaseUrl,
+} from '../../../src/core/api/runtimeBaseUrl';
 
 describe('client retryable methods', () => {
   test('allows safe/idempotent read methods', () => {
@@ -74,5 +79,83 @@ describe('apiGet options', () => {
 
     expect(adapter).toHaveBeenCalledTimes(1);
     expect(adapter.mock.calls[0][0].timeout).toBe(8000);
+  });
+});
+
+describe('writes to one target', () => {
+  const originalAdapter = api.defaults.adapter;
+  const originalBaseUrl = getRuntimeApiBaseUrl();
+  let bodies: unknown[];
+  let release: () => void;
+
+  beforeEach(() => {
+    bodies = [];
+    const gate = new Promise<void>(resolve => {
+      release = () => resolve();
+    });
+    api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      bodies.push(config.data);
+      await gate;
+      const data = { success: true, data: JSON.parse(config.data) };
+      return { status: 200, statusText: '', data, headers: {}, config };
+    };
+  });
+
+  afterEach(() => {
+    api.defaults.adapter = originalAdapter;
+    setRuntimeApiBaseUrl(originalBaseUrl);
+  });
+
+  const rate = (rating: number) =>
+    apiPost('/videos/1/rate', { rating }, 'POST /videos/1/rate');
+
+  test('sends a different body and shares an identical one', async () => {
+    const results = Promise.all([rate(3), rate(3), rate(5)]);
+    release();
+    await expect(results).resolves.toEqual([
+      { rating: 3 },
+      { rating: 3 },
+      { rating: 5 },
+    ]);
+    expect(bodies).toEqual(['{"rating":3}', '{"rating":5}']);
+  });
+
+  test('drops a queued write when the backend changes', async () => {
+    const first = rate(3);
+    const second = rate(5);
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    setRuntimeApiBaseUrl('http://other.test:5551/api');
+    release();
+    await expect(first).resolves.toEqual({ rating: 3 });
+    await expect(second).rejects.toMatchObject({ code: 'UNKNOWN' });
+    expect(bodies).toHaveLength(1);
+  });
+});
+
+describe('outbound URL check', () => {
+  test('blocks a public cleartext backend in release builds', async () => {
+    const globals = globalThis as { __DEV__?: boolean };
+    const originalDev = globals.__DEV__;
+    const originalAdapter = api.defaults.adapter;
+    const originalBaseUrl = getRuntimeApiBaseUrl();
+    const adapter = jest.fn();
+    api.defaults.adapter = adapter;
+    globals.__DEV__ = false;
+    try {
+      setRuntimeApiBaseUrl('http://example.com/api');
+      await expect(apiGet('/settings')).rejects.toMatchObject({
+        code: 'NETWORK',
+        message: 'Blocked an unencrypted http:// request',
+      });
+      setRuntimeApiBaseUrl('https://example.com/api');
+      await expect(apiGet('http://192.168.1.5/x')).rejects.toMatchObject({
+        code: 'NETWORK',
+      });
+      expect(adapter).not.toHaveBeenCalled();
+    } finally {
+      globals.__DEV__ = originalDev;
+      api.defaults.adapter = originalAdapter;
+      setRuntimeApiBaseUrl(originalBaseUrl);
+    }
   });
 });

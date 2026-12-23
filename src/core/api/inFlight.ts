@@ -3,7 +3,13 @@
  * Uses method + normalized target key to avoid duplicate concurrent writes.
  */
 
-const inFlightRequests = new Map<string, Promise<unknown>>();
+interface InFlightRequest {
+  payload: string;
+  promise: Promise<unknown>;
+}
+
+/** The most recently submitted request per key. */
+const inFlightRequests = new Map<string, InFlightRequest>();
 
 function normalizePath(path: string): string {
   const trimmed = path.trim();
@@ -42,24 +48,31 @@ export function buildInFlightKey(method: string, target: string): string {
 }
 
 /**
- * Run request once per key at a time.
- * If a request with the same key is already running, return that same promise.
+ * Run request one at a time per key.
+ * - Same payload as the latest pending request: share its promise.
+ * - Different payload: run after the pending ones, so writes to one target
+ *   reach the backend in the order they were made and the last one wins.
  */
 export function withInFlightKey<T>(
   key: string,
-  requestFactory: () => Promise<T>
+  requestFactory: () => Promise<T>,
+  payload = ''
 ): Promise<T> {
-  const existing = inFlightRequests.get(key);
-  if (existing) return existing as Promise<T>;
+  const latest = inFlightRequests.get(key);
+  if (latest?.payload === payload) return latest.promise as Promise<T>;
 
-  const request = Promise.resolve().then(requestFactory);
-  inFlightRequests.set(key, request);
+  const run = () => requestFactory();
+  const request =
+    latest == null ? Promise.resolve().then(run) : latest.promise.then(run, run);
+  inFlightRequests.set(key, { payload, promise: request });
 
-  request.finally(() => {
-    if (inFlightRequests.get(key) === request) {
+  const clear = () => {
+    if (inFlightRequests.get(key)?.promise === request) {
       inFlightRequests.delete(key);
     }
-  });
+  };
+  // Not finally(): it returns a second promise whose rejection nobody handles.
+  request.then(clear, clear);
 
   return request;
 }

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
     <!-- Self-hosted backends on a LAN are usually plain HTTP. This file cannot match IP -->
-    <!-- ranges, so src/core/utils/localNetwork.ts limits HTTP to local hosts in release builds. -->
+    <!-- ranges, so isOutboundUrlAllowed (src/core/api/runtimeBaseUrl.ts) limits HTTP to -->
+    <!-- local hosts in release builds. It does not see redirects, which are followed natively. -->
     <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

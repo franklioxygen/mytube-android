@@ -21,7 +21,7 @@ import {
   isCsrfRejection,
   refreshCsrfToken,
 } from './csrf';
-import { getRuntimeApiBaseUrl } from './runtimeBaseUrl';
+import { assertOutboundUrlAllowed, getRuntimeApiBaseUrl } from './runtimeBaseUrl';
 
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 1000;
@@ -81,6 +81,7 @@ function shouldTriggerReauth(
 api.interceptors.request.use(config => {
   const baseUrl = getRuntimeApiBaseUrl();
   config.baseURL = baseUrl;
+  assertOutboundUrlAllowed(api.getUri(config));
   // Attach CSRF token to every request; backend ignores it on GET/HEAD/OPTIONS.
   const csrfToken = getCsrfToken(baseUrl);
   if (csrfToken) {
@@ -182,62 +183,73 @@ export async function apiGet<T>(
     _noRetry: noRetry,
   };
   const res = await api.get<RawApiResult<T>>(url, config);
-  return unwrap(res.data);
+  return unwrap(res.data, res.status);
+}
+
+/**
+ * With an inFlightKey, an identical write already pending is shared and a
+ * different one to the same target waits for its turn (see withInFlightKey).
+ */
+async function sendWrite<T>(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  url: string,
+  data: unknown,
+  inFlightKey: string | undefined
+): Promise<T> {
+  const runRequest = async (): Promise<T> => {
+    const res = await api.request<RawApiResult<T>>({ method, url, data });
+    return unwrap(res.data, res.status);
+  };
+  if (inFlightKey == null) return runRequest();
+
+  const baseUrl = getRuntimeApiBaseUrl();
+  return withInFlightKey(
+    `${baseUrl} ${inFlightKey}`,
+    async () => {
+      // It may have waited: never send one backend's write to another.
+      if (baseUrl !== getRuntimeApiBaseUrl()) {
+        const appError: AppError = {
+          code: 'UNKNOWN',
+          message: 'Backend changed before the request was sent',
+        };
+        throw appError;
+      }
+      return runRequest();
+    },
+    JSON.stringify(data) ?? ''
+  );
 }
 
 /** Typed post; throws AppError on failure. */
-export async function apiPost<T>(
+export function apiPost<T>(
   url: string,
   data?: unknown,
   inFlightKey?: string
 ): Promise<T> {
-  const runRequest = async (): Promise<T> => {
-    const res = await api.post<RawApiResult<T>>(url, data);
-    return unwrap(res.data);
-  };
-  if (inFlightKey == null) return runRequest();
-  return withInFlightKey(inFlightKey, runRequest);
+  return sendWrite<T>('POST', url, data, inFlightKey);
 }
 
 /** Typed put; throws AppError on failure. */
-export async function apiPut<T>(
+export function apiPut<T>(
   url: string,
   data?: unknown,
   inFlightKey?: string
 ): Promise<T> {
-  const runRequest = async (): Promise<T> => {
-    const res = await api.put<RawApiResult<T>>(url, data);
-    return unwrap(res.data);
-  };
-  if (inFlightKey == null) return runRequest();
-  return withInFlightKey(inFlightKey, runRequest);
+  return sendWrite<T>('PUT', url, data, inFlightKey);
 }
 
 /** Typed patch; throws AppError on failure. */
-export async function apiPatch<T>(
+export function apiPatch<T>(
   url: string,
   data?: unknown,
   inFlightKey?: string
 ): Promise<T> {
-  const runRequest = async (): Promise<T> => {
-    const res = await api.patch<RawApiResult<T>>(url, data);
-    return unwrap(res.data);
-  };
-  if (inFlightKey == null) return runRequest();
-  return withInFlightKey(inFlightKey, runRequest);
+  return sendWrite<T>('PATCH', url, data, inFlightKey);
 }
 
 /** Typed delete; throws AppError on failure. */
-export async function apiDelete<T>(
-  url: string,
-  inFlightKey?: string
-): Promise<T> {
-  const runRequest = async (): Promise<T> => {
-    const res = await api.delete<RawApiResult<T>>(url);
-    return unwrap(res.data);
-  };
-  if (inFlightKey == null) return runRequest();
-  return withInFlightKey(inFlightKey, runRequest);
+export function apiDelete<T>(url: string, inFlightKey?: string): Promise<T> {
+  return sendWrite<T>('DELETE', url, undefined, inFlightKey);
 }
 
 export type { AppError };
