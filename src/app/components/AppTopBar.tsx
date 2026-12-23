@@ -51,7 +51,8 @@ export function AppTopBar() {
   }, [inputText, navigation]);
 
   const handleGoHome = useCallback(() => {
-    navigation.navigate('Home');
+    // navigate() would open a second Home on top and keep this screen mounted below.
+    navigation.popTo('Home');
   }, [navigation]);
 
   const openMenu = useCallback(() => setMenuVisible(true), []);

@@ -9,7 +9,6 @@ import { AuthProvider, useAuth } from '../../core/auth/AuthContext';
 import { useSettingsQuery } from '../../core/repositories';
 import { SnackbarProvider } from './SnackbarProvider';
 import { LanguageProvider } from './LanguageProvider';
-import { SidebarProvider } from '../../features/home/context/SidebarContext';
 import { AppErrorBoundary } from '../components/AppErrorBoundary';
 import { AppThemeProvider, type ThemeMode } from '../theme';
 
@@ -49,9 +48,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         <AuthProvider>
           <SettingsThemeProvider>
             <LanguageProvider>
-              <SidebarProvider>
-                <SnackbarProvider>{children}</SnackbarProvider>
-              </SidebarProvider>
+              <SnackbarProvider>{children}</SnackbarProvider>
             </LanguageProvider>
           </SettingsThemeProvider>
         </AuthProvider>

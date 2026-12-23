@@ -28,7 +28,16 @@ jest.mock('@react-navigation/native-stack', () => ({
   createNativeStackNavigator: () => ({
     Navigator: () => {
       const { Text } = require('react-native');
-      return <Text>main</Text>;
+      const {
+        useSidebar,
+      } = require('../../src/features/home/context/SidebarContext');
+      const { filter, setFilter } = useSidebar();
+      return (
+        <>
+          <Text onPress={() => setFilter({ type: 'tag', value: 'news' })}>main</Text>
+          <Text>{`filter: ${filter?.value ?? 'none'}`}</Text>
+        </>
+      );
     },
     Screen: () => null,
   }),
@@ -101,6 +110,19 @@ describe('RootNavigator startup gate', () => {
       StyleSheet.flatten(screen.getByText(label).props.style).color;
     expect(colorOf('retryStartup')).toBe(colors.onPrimary);
     expect(colorOf('changeBackendUrl')).toBe(colors.text);
+  });
+
+  test('the sidebar filter does not outlive the session', () => {
+    mockAuth.hasValidSession = true;
+    render(<RootNavigator />);
+    fireEvent.press(screen.getByText('main'));
+    expect(screen.getByText('filter: news')).toBeTruthy();
+
+    mockAuth.hasValidSession = false;
+    screen.rerender(<RootNavigator />);
+    mockAuth.hasValidSession = true;
+    screen.rerender(<RootNavigator />);
+    expect(screen.getByText('filter: none')).toBeTruthy();
   });
 
   test('shows login without a session and content with one', () => {

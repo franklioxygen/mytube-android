@@ -1,5 +1,5 @@
 import React from 'react';
-import { BackHandler } from 'react-native';
+import { BackHandler, Dimensions, StyleSheet } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import '../../../src/app/i18n';
@@ -73,6 +73,26 @@ describe('HomeScreen', () => {
     mockGetVideos.mockResolvedValue([]);
     renderHome();
     expect(await screen.findByText('No videos found.')).toBeTruthy();
+  });
+
+  test('grid cards take a share of the row, which can be narrower than the window', async () => {
+    const original = Dimensions.get('window');
+    const resize = (width: number, height: number) =>
+      act(async () => Dimensions.set({ window: { ...original, width, height } }));
+    const cardWidth = () => {
+      const card = screen.getByTestId('video-card-v1');
+      return StyleSheet.flatten(card.props.style).width;
+    };
+    try {
+      await resize(400, 800);
+      renderHome();
+      await screen.findByText('First video');
+      expect(cardWidth()).toBeUndefined();
+      await resize(800, 400);
+      expect(cardWidth()).toBe('50%');
+    } finally {
+      await resize(original.width, original.height);
+    }
   });
 
   test('cards show the age and view count in words that fit the number', async () => {

@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import '../../src/app/i18n';
 import { AppTopBar } from '../../src/app/components/AppTopBar';
 
-const mockNavigation = { navigate: jest.fn() };
+const mockNavigation = { navigate: jest.fn(), popTo: jest.fn() };
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => mockNavigation }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -38,6 +38,13 @@ describe('AppTopBar', () => {
     fireEvent.press(screen.getByLabelText('Search'));
     expect(mockNavigation.navigate).toHaveBeenCalledWith('Search', { query: 'cats' });
     expect(input.props.value).toBe('');
+  });
+
+  test('the logo returns to the open home screen instead of stacking another', () => {
+    render(<AppTopBar />);
+    fireEvent.press(screen.getByLabelText('Go to home'));
+    expect(mockNavigation.popTo).toHaveBeenCalledWith('Home');
+    expect(mockNavigation.navigate).not.toHaveBeenCalled();
   });
 
   test('prefers the name from the settings over the one known before login', () => {

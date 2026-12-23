@@ -15,6 +15,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useAuth } from '../../core/auth/AuthContext';
 import { LoginScreen } from '../../features/auth/screens/LoginScreen';
+import { SidebarProvider } from '../../features/home/context/SidebarContext';
 import { HomeScreen } from '../../features/home/screens/HomeScreen';
 import { VideoDetailScreen } from '../../features/player/screens/VideoDetailScreen';
 import { CollectionsScreen } from '../../features/collections/screens/CollectionsScreen';
@@ -265,7 +266,10 @@ export function RootNavigator({ onRequestChangeBackendUrl }: RootNavigatorProps)
           onChangeBackendUrl={onRequestChangeBackendUrl}
         />
       ) : (
-        <MainStack onRequestChangeBackendUrl={onRequestChangeBackendUrl} />
+        // In here, so the sidebar filter of one user is gone when the next logs in.
+        <SidebarProvider>
+          <MainStack onRequestChangeBackendUrl={onRequestChangeBackendUrl} />
+        </SidebarProvider>
       )}
     </NavigationContainer>
   );

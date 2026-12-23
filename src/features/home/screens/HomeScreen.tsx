@@ -14,6 +14,7 @@ import {
   ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
+import type { ViewStyle } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
@@ -138,6 +139,17 @@ function applySort(videos: Video[], option: SortOption, randomRank: RandomRank):
     case 'random':
       return shuffleByRank(arr, randomRank);
   }
+}
+
+const GRID_GAP = 12;
+
+/**
+ * An equal share of the row, with half of the gap on each side. Not computed from the
+ * window width: AppFrame pads the app by the side insets, so rows can be narrower.
+ */
+function getGridCardStyle(numColumns: number): ViewStyle | null {
+  if (numColumns === 1) return null;
+  return { width: `${100 / numColumns}%`, paddingHorizontal: GRID_GAP / 2 };
 }
 
 // ─── Load error ───────────────────────────────────────────────────────────────
@@ -370,10 +382,7 @@ function HistoryTab({
   const styles = useThemedStyles(makeStyles);
   const { width, height } = useWindowDimensions();
   const numColumns = getVideoCardColumns(width, height);
-  const isGrid = numColumns > 1;
-  const listPadding = 12;
-  const columnGap = 12;
-  const cardWidth = (width - listPadding * 2 - columnGap * (numColumns - 1)) / numColumns;
+  const gridCardStyle = useMemo(() => getGridCardStyle(numColumns), [numColumns]);
 
   const {
     data: videos = [],
@@ -401,7 +410,7 @@ function HistoryTab({
       const thumb = getThumbnailUrl(item);
       const progressPercent = getProgressPercent(item.progress, item.duration);
       return (
-        <View style={[styles.cardWrap, isGrid && { width: cardWidth }]}>
+        <View style={[styles.cardWrap, gridCardStyle]}>
           <TouchableOpacity style={styles.card} onPress={() => onVideoPress(item.id)} activeOpacity={0.7}>
             <View style={styles.thumbContainer}>
               {thumb ? (
@@ -432,7 +441,7 @@ function HistoryTab({
         </View>
       );
     },
-    [onVideoPress, isGrid, cardWidth, t, styles]
+    [onVideoPress, gridCardStyle, t, styles]
   );
 
   if (isLoading && history.length === 0) {
@@ -479,10 +488,7 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
   const { colors } = useAppTheme();
   const { width, height } = useWindowDimensions();
   const numColumns = getVideoCardColumns(width, height);
-  const isGrid = numColumns > 1;
-  const listPadding = 12;
-  const columnGap = 12;
-  const cardWidth = (width - listPadding * 2 - columnGap * (numColumns - 1)) / numColumns;
+  const gridCardStyle = useMemo(() => getGridCardStyle(numColumns), [numColumns]);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('videos');
   const [sortOption, setSortOption] = useState<SortOption>('date_added_newest');
@@ -527,7 +533,7 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
       const thumb = getThumbnailUrl(item);
       const metaText = formatVideoCardMeta(t, item);
       return (
-        <View style={[styles.cardWrap, isGrid && { width: cardWidth }]}>
+        <View testID={`video-card-${item.id}`} style={[styles.cardWrap, gridCardStyle]}>
           <TouchableOpacity
             style={styles.card}
             onPress={() => onVideoPress(item.id)}
@@ -566,7 +572,7 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
         </View>
       );
     },
-    [onVideoPress, isGrid, cardWidth, t, styles]
+    [onVideoPress, gridCardStyle, t, styles]
   );
 
   const keyExtractor = useCallback((item: Video) => item.id, []);
@@ -910,7 +916,8 @@ const makeStyles = (colors: AppColors) =>
       paddingBottom: 32,
     },
     columnWrapper: {
-      gap: 12,
+      // Lets the outer half gaps of the cards fall outside the row.
+      marginHorizontal: -GRID_GAP / 2,
     },
     cardWrap: {
       marginBottom: 16,
