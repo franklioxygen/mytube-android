@@ -3,6 +3,7 @@
  */
 
 import { apiGet, apiPost } from '../client';
+import type { ApiGetOptions, AppError } from '../client';
 import {
   CSRF_HEADER,
   captureCsrfToken,
@@ -17,7 +18,6 @@ import {
   PasswordEnabledSchema,
   parseWithSchema,
 } from '../schemas';
-import { API_TIMEOUT_MS } from '../../utils/env';
 import type {
   PasswordEnabledResponse,
   LoginResponse,
@@ -26,14 +26,38 @@ import type {
 } from '../../../types';
 import axios from 'axios';
 
-export async function getPasswordEnabled(): Promise<PasswordEnabledResponse> {
-  const raw = await apiGet<PasswordEnabledResponse>('/settings/password-enabled');
+/** Short: the user has already moved on to another backend. */
+const RESET_LOGOUT_TIMEOUT_MS = 5000;
+
+export async function getPasswordEnabled(
+  options?: ApiGetOptions
+): Promise<PasswordEnabledResponse> {
+  const raw = await apiGet<PasswordEnabledResponse>(
+    '/settings/password-enabled',
+    options
+  );
   return parseWithSchema(
     PasswordEnabledSchema,
     raw,
     'getPasswordEnabled',
     { mode: 'throw' }
   );
+}
+
+/** Protected endpoint: answers only with a valid session or with login disabled. */
+export async function probeSettings(options?: ApiGetOptions): Promise<object> {
+  const raw = await apiGet<unknown>('/settings', options);
+  // A captive portal or proxy can answer 200 with a page of its own.
+  if (raw == null || typeof raw !== 'object') {
+    const appError: AppError = {
+      code: 'SERVER',
+      message: 'Invalid response from probeSettings',
+      raw,
+      recoverable: false,
+    };
+    throw appError;
+  }
+  return raw;
 }
 
 export function getPasskeysExists(): Promise<PasskeysExistsResponse> {
@@ -108,7 +132,7 @@ export async function bestEffortLogoutFromBaseUrl(baseUrl: string): Promise<void
     const csrfToken = getCsrfToken(normalizedBaseUrl);
     return axios.post(`${normalizedBaseUrl}/settings/logout`, undefined, {
       withCredentials: true,
-      timeout: API_TIMEOUT_MS,
+      timeout: RESET_LOGOUT_TIMEOUT_MS,
       validateStatus: () => true,
       headers: {
         'Content-Type': 'application/json',

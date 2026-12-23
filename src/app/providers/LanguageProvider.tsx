@@ -62,6 +62,7 @@ const enTranslation = {
 
   startupSlow:
     'Startup is taking longer than expected. Check backend URL/server and retry.',
+  startupFailed: 'Could not connect to the server. Check that it is running, then retry.',
   retryStartup: 'Retry startup',
   changeBackendUrl: 'Change backend URL',
 };
@@ -120,6 +121,8 @@ const esTranslation = {
 
   startupSlow:
     'El inicio está tardando más de lo esperado. Verifica la URL del servidor y reintenta.',
+  startupFailed:
+    'No se pudo conectar con el servidor. Comprueba que esté en marcha y reintenta.',
   retryStartup: 'Reintentar inicio',
   changeBackendUrl: 'Cambiar URL del servidor',
 };
@@ -177,6 +180,7 @@ const zhTranslation = {
   goToHome: '回到首页',
 
   startupSlow: '启动时间比预期更长。请检查服务器地址并重试。',
+  startupFailed: '无法连接到服务器。请确认服务器正在运行，然后重试。',
   retryStartup: '重试启动',
   changeBackendUrl: '更改服务器地址',
 };

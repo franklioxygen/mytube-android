@@ -57,6 +57,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const [waitUntil, setWaitUntil] = useState(0);
   const [countdown, setCountdown] = useState(0);
   const [hasPasskeys, setHasPasskeys] = useState<boolean>(false);
   const [passkeyStatusLoaded, setPasskeyStatusLoaded] = useState(false);
@@ -68,23 +69,23 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
 
   useEffect(() => {
     if (waitTimeMs == null || waitTimeMs <= 0) return;
-    const next = Math.ceil(waitTimeMs / 1000);
-    setCountdown(prev => Math.max(prev, next));
+    const next = Date.now() + waitTimeMs;
+    setWaitUntil(prev => Math.max(prev, next));
   }, [waitTimeMs]);
 
   useEffect(() => {
-    if (countdown <= 0) return;
+    // Timers pause in the background, so count against the clock.
+    const secondsLeft = () =>
+      Math.max(0, Math.ceil((waitUntil - Date.now()) / 1000));
+    setCountdown(secondsLeft());
+    if (secondsLeft() === 0) return;
     const timerId = setInterval(() => {
-      setCountdown(prev => {
-        if (prev <= 1) {
-          clearInterval(timerId);
-          return 0;
-        }
-        return prev - 1;
-      });
+      const next = secondsLeft();
+      setCountdown(next);
+      if (next === 0) clearInterval(timerId);
     }, 1000);
     return () => clearInterval(timerId);
-  }, [countdown]);
+  }, [waitUntil]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -140,8 +141,26 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
     }
   }, [startPasskeyAuth, loginWithPasskey, onLoginSuccess, clearError, passkeySupported]);
 
+  const handleModeChange = (nextMode: LoginMode) => {
+    if (nextMode === mode) return;
+    setMode(nextMode);
+    setPassword('');
+    clearError();
+  };
+
+  const handleChangeBackendUrl = () => {
+    Alert.alert(
+      'Change backend URL?',
+      'This signs you out and removes the saved server address from this device.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Change', style: 'destructive', onPress: onChangeBackendUrl },
+      ]
+    );
+  };
+
   const handleSubmit = async () => {
-    if (!password.trim() || countdown > 0) return;
+    if (!password.trim() || countdown > 0 || submitting) return;
     setSubmitting(true);
     clearError();
     const ok =
@@ -161,7 +180,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
   const showPasskeyButton =
     passkeyStatusLoaded && hasPasskeys && passkeySupported;
   const showPasskeyUnsupported =
-    passkeyStatusLoaded && hasPasskeys && !passkeySupported;
+    passwordAllowed && passkeyStatusLoaded && hasPasskeys && !passkeySupported;
   const showSecondarySection =
     showPasskeyButton || showPasskeyUnsupported || onChangeBackendUrl != null;
 
@@ -205,11 +224,12 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
           </View>
 
           {/* Tabs */}
-          {visitorEnabled && (
+          {passwordAllowed && visitorEnabled && (
             <View style={styles.tabs}>
               <TouchableOpacity
                 style={styles.tab}
-                onPress={() => setMode('admin')}
+                onPress={() => handleModeChange('admin')}
+                disabled={submitting}
                 activeOpacity={0.7}
               >
                 <Text style={[styles.tabText, mode === 'admin' && styles.tabTextActive]}>
@@ -219,7 +239,8 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.tab}
-                onPress={() => setMode('visitor')}
+                onPress={() => handleModeChange('visitor')}
+                disabled={submitting}
                 activeOpacity={0.7}
               >
                 <Text style={[styles.tabText, mode === 'visitor' && styles.tabTextActive]}>
@@ -244,6 +265,9 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
                   editable={countdown === 0}
                   autoCapitalize="none"
                   autoCorrect={false}
+                  autoComplete="current-password"
+                  returnKeyType="go"
+                  onSubmitEditing={handleSubmit}
                 />
                 <TouchableOpacity
                   style={styles.eyeButton}
@@ -280,7 +304,11 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
               </TouchableOpacity>
             </>
           ) : (
-            <Text style={styles.hint}>Password login is disabled on this server.</Text>
+            <Text style={styles.notice}>
+              {passkeySupported
+                ? 'Password login is disabled on this server.'
+                : 'You can’t sign in to this server from the app. Password login is disabled on the server, and this app does not support passkeys. To use the app, sign in from a web browser and turn password login back on in Settings.'}
+            </Text>
           )}
 
           {/* Secondary actions */}
@@ -319,7 +347,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
               {onChangeBackendUrl != null && (
                 <TouchableOpacity
                   style={styles.outlinedButton}
-                  onPress={onChangeBackendUrl}
+                  onPress={handleChangeBackendUrl}
                   activeOpacity={0.7}
                 >
                   <Text style={styles.outlinedButtonIcon}>⚙</Text>
@@ -531,6 +559,12 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
+  notice: {
+    color: '#aaa',
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: 'center',
+  },
   hint: {
     color: '#555',
     fontSize: 12,

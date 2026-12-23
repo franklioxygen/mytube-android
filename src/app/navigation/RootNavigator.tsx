@@ -203,7 +203,14 @@ function MainStack({ onRequestChangeBackendUrl }: { onRequestChangeBackendUrl?: 
 
 export function RootNavigator({ onRequestChangeBackendUrl }: RootNavigatorProps) {
   const { t } = useTranslation();
-  const { loginRequired, loading, hasValidSession, refreshAuthConfig } = useAuth();
+  const {
+    loginRequired,
+    loading,
+    hasValidSession,
+    startupProbeFailed,
+    error,
+    refreshAuthConfig,
+  } = useAuth();
   const showLogin = loginRequired && !hasValidSession;
   const [showSlowStartupHelp, setShowSlowStartupHelp] = React.useState(false);
 
@@ -218,13 +225,17 @@ export function RootNavigator({ onRequestChangeBackendUrl }: RootNavigatorProps)
     return () => clearTimeout(timer);
   }, [loading]);
 
-  if (loading) {
+  if (loading || startupProbeFailed) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.loadingText}>{t('loading')}</Text>
-        {showSlowStartupHelp && (
+        <Text style={styles.loadingText}>
+          {loading ? t('loading') : t('startupFailed')}
+        </Text>
+        {(startupProbeFailed || showSlowStartupHelp) && (
           <>
-            <Text style={styles.helpText}>{t('startupSlow')}</Text>
+            <Text style={styles.helpText}>
+              {loading ? t('startupSlow') : error?.message}
+            </Text>
             <TouchableOpacity
               style={[styles.actionButton, styles.retryButton]}
               onPress={() => { refreshAuthConfig().catch(() => {}); }}
@@ -268,6 +279,8 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     color: '#aaa',
+    textAlign: 'center',
+    paddingHorizontal: 24,
   },
   helpText: {
     marginTop: 12,

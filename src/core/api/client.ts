@@ -4,7 +4,11 @@
  * Per 02-auth-session.md: withCredentials: true.
  */
 
-import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import axios, {
+  AxiosError,
+  AxiosRequestConfig,
+  InternalAxiosRequestConfig,
+} from 'axios';
 import { API_TIMEOUT_MS } from '../utils/env';
 import { parseApiError, AppError, shouldRetry } from './errors';
 import { unwrap } from './unwrap';
@@ -96,6 +100,7 @@ api.interceptors.response.use(
     const config = (error.config ?? null) as (InternalAxiosRequestConfig & {
       _retryCount?: number;
       _csrfRetried?: boolean;
+      _noRetry?: boolean;
     }) | null;
     if (!config) {
       const fallbackError = parseApiError(
@@ -126,6 +131,7 @@ api.interceptors.response.use(
     );
 
     if (
+      !config._noRetry &&
       retryCount < MAX_RETRIES &&
       isRetryableMethod(config.method) &&
       shouldRetry(appError)
@@ -158,9 +164,24 @@ api.interceptors.response.use(
   }
 );
 
+export interface ApiGetOptions {
+  timeoutMs?: number;
+  /** Fail on the first network/5xx error instead of retrying. */
+  noRetry?: boolean;
+  signal?: AbortSignal;
+}
+
 /** Typed get; throws AppError on failure. */
-export async function apiGet<T>(url: string): Promise<T> {
-  const res = await api.get<RawApiResult<T>>(url);
+export async function apiGet<T>(
+  url: string,
+  { timeoutMs = API_TIMEOUT_MS, noRetry = false, signal }: ApiGetOptions = {}
+): Promise<T> {
+  const config: AxiosRequestConfig & { _noRetry: boolean } = {
+    timeout: timeoutMs,
+    signal,
+    _noRetry: noRetry,
+  };
+  const res = await api.get<RawApiResult<T>>(url, config);
   return unwrap(res.data);
 }
 
