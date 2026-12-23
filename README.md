@@ -69,7 +69,7 @@ When you launch the app for the first time you'll see the **Backend URL** screen
 
 1. Enter the URL of your MyTube backend.
    - **HTTPS public URL** (recommended): `https://mytube.example.com`
-   - **Local network**: `http://192.168.1.50:5551` (replace with your server's LAN IP and port)
+   - **Local network**: `http://192.168.1.50:5551` (replace with your server's LAN IP and port). `http://` only works for local addresses; anything else needs `https://`.
    - Do **not** include a trailing `/api` — the app appends that for you.
 2. Tap **Test connection**. A green check means the server is reachable.
 3. Tap **Save**. You'll be taken to the login screen (if your MyTube has login protection enabled) or directly to the library.

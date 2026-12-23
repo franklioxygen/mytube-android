@@ -6,8 +6,8 @@ This document defines required security posture for a React Native Android clien
 
 ## 1.1 Production Requirement
 
-- Use HTTPS for all production traffic.
-- Do not ship cleartext HTTP API base URLs in production builds.
+- Use HTTPS for all production traffic that leaves the local network.
+- Cleartext HTTP is allowed only to local-network hosts (`src/core/utils/localNetwork.ts`). Android's network security config cannot match IP ranges, so it permits cleartext and the app enforces the limit.
 
 Current backend reality:
 
@@ -16,7 +16,7 @@ Current backend reality:
 
 Implication:
 
-- In production, deploy behind HTTPS and set `SECURE_COOKIES=true`.
+- For access from outside the LAN, deploy behind HTTPS and set `SECURE_COOKIES=true`.
 
 ## 1.2 Certificate Strategy (Android)
 
@@ -102,7 +102,7 @@ Required operational controls:
 
 ## 6. RN Client Security Checklist (Must Have)
 
-- Enforce HTTPS base URL in production.
+- Enforce HTTPS base URL in production, except for local-network hosts.
 - Reject mixed-content or downgraded cleartext paths.
 - Avoid logging:
   - passwords

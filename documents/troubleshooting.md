@@ -10,7 +10,12 @@ Known issues and fixes for the MyTube Android app and its build.
 
 - Open the URL in your phone's browser. If that fails too, the issue is network/server, not the app.
 - For LAN URLs (`http://192.168.X.X:5551`), make sure your phone is on the same Wi-Fi network as the MyTube server.
+- App versions up to 0.0.7 block every `http://` URL, including LAN ones, with "Network request failed". Update the app, or use HTTPS.
 - For public URLs, HTTPS is mandatory. Self-signed certificates are rejected by Android by default — use Cloudflare Tunnel (built into MyTube) or a real Let's Encrypt cert.
+
+### "Use https:// for this address"
+
+- The app only allows `http://` on your local network. If your domain name points to a LAN server, enter the server's LAN IP instead, or set up HTTPS. See [which addresses count as local](setup.md#b-home-wi-fi-only).
 
 ### "Timed out"
 

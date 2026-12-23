@@ -7,6 +7,7 @@
  */
 
 import { getRuntimeHostBase } from '../api/runtimeBaseUrl';
+import { isBlockedCleartextUrl } from './env';
 import type { Video } from '../../types';
 
 function isAbsoluteHttpUrl(pathOrUrl: string): boolean {
@@ -25,7 +26,9 @@ function isDowngradedCleartextUrl(pathOrUrl: string): boolean {
 
 function toAbsoluteUrl(pathOrUrl: string): string {
   if (isAbsoluteHttpUrl(pathOrUrl)) {
-    if (isDowngradedCleartextUrl(pathOrUrl)) return '';
+    if (isDowngradedCleartextUrl(pathOrUrl) || isBlockedCleartextUrl(pathOrUrl)) {
+      return '';
+    }
     return pathOrUrl;
   }
   const hostBase = getRuntimeHostBase();

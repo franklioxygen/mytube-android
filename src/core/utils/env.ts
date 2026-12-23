@@ -2,9 +2,10 @@
  * API base URL and environment config.
  * - Emulator: use 10.0.2.2 to reach host machine localhost.
  * - Physical device: use your machine's LAN IP (e.g. 192.168.1.x).
- * - Production: HTTPS only (09-security.md). Do not ship cleartext API URLs in release builds.
+ * - Production: HTTPS, or HTTP to a local-network host only (09-security.md).
  */
 import { NativeModules, Platform } from 'react-native';
+import { isLocalNetworkUrl } from './localNetwork';
 
 declare const __DEV__: boolean;
 declare const process:
@@ -53,10 +54,13 @@ export function normalizeApiBaseUrl(url: string): string {
   return `${protocol}://${host}${normalizedPath}`;
 }
 
-function isHttpsUrl(url: string): boolean {
-  const match = url.trim().match(/^([a-zA-Z][a-zA-Z0-9+.-]*):\/\//);
-  if (!match) return false;
-  return match[1].toLowerCase() === 'https';
+/**
+ * Whether an absolute URL would send cleartext HTTP beyond the local network.
+ * Only release builds block it; development may use any host.
+ */
+export function isBlockedCleartextUrl(url: string): boolean {
+  if (typeof __DEV__ === 'undefined' || __DEV__) return false;
+  return /^http:\/\//i.test(url) && !isLocalNetworkUrl(url);
 }
 
 function getConfigEnv(): EnvRecord | null {
@@ -101,10 +105,7 @@ function getApiBaseUrlFromEnv(): string | null {
   const value = normalizeApiBaseUrl(rawValue ?? '');
   if (value.length === 0) return null;
 
-  // Security: reject cleartext override in production.
-  if (typeof __DEV__ !== 'undefined' && !__DEV__ && !isHttpsUrl(value)) {
-    return null;
-  }
+  if (isBlockedCleartextUrl(value)) return null;
 
   return value;
 }

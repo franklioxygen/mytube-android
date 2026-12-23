@@ -5,7 +5,7 @@ This file tracks implementation gaps identified during the MVP audit and their r
 ## Completed
 
 1. Security hardening for API/media URL handling
-- Enforced HTTPS-only API base URL override in production builds.
+- Enforced HTTPS API base URLs in production builds, except for local-network hosts.
 - Added mixed-content downgrade rejection for media URLs when host base is HTTPS.
 - Applied the same mixed-content policy to cloud signed playback URL fallback path.
 - Aligned env lookup to support `API_BASE_URL` (and backward-compatible `MYTUBE_API_BASE_URL`).

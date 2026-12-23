@@ -12,7 +12,10 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { normalizeApiBaseUrl } from '../../../core/utils/env';
+import {
+  isBlockedCleartextUrl,
+  normalizeApiBaseUrl,
+} from '../../../core/utils/env';
 
 const CYAN = '#00d9ff';
 
@@ -32,7 +35,9 @@ export function BackendUrlSetupScreen({
   const [testState, setTestState] = useState<TestState>('idle');
   const [testMessage, setTestMessage] = useState('');
   const normalized = useMemo(() => normalizeApiBaseUrl(inputValue), [inputValue]);
-  const hasError = touched && normalized.length === 0;
+  const isCleartextBlocked = isBlockedCleartextUrl(normalized);
+  const isValid = normalized.length > 0 && !isCleartextBlocked;
+  const hasError = touched && !isValid;
   const { width } = useWindowDimensions();
   const isTablet = width >= 600;
 
@@ -44,7 +49,7 @@ export function BackendUrlSetupScreen({
 
   const handleTest = async () => {
     setTouched(true);
-    if (normalized.length === 0) return;
+    if (!isValid) return;
     setTestState('testing');
     setTestMessage('');
     try {
@@ -74,7 +79,7 @@ export function BackendUrlSetupScreen({
 
   const handleSave = () => {
     setTouched(true);
-    if (normalized.length === 0) return;
+    if (!isValid) return;
     onSave(normalized);
   };
 
@@ -125,7 +130,9 @@ export function BackendUrlSetupScreen({
 
           {hasError && (
             <Text style={styles.errorText}>
-              Enter a valid URL like `http://host:5551/api` or `https://host/api`.
+              {isCleartextBlocked
+                ? 'Use https:// for this address. http:// only works on your local network, for example http://192.168.1.50:5551.'
+                : 'Enter a valid URL like `http://host:5551/api` or `https://host/api`.'}
             </Text>
           )}
 

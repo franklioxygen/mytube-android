@@ -1,4 +1,4 @@
-import { normalizeApiBaseUrl } from '../utils/env';
+import { isBlockedCleartextUrl, normalizeApiBaseUrl } from '../utils/env';
 
 const BACKEND_URL_KEY = 'config.backendApiUrl';
 
@@ -46,7 +46,8 @@ export function getStoredBackendApiUrl(): string | null {
   }
   if (raw == null) return null;
   const normalized = normalizeApiBaseUrl(raw);
-  if (!normalized) {
+  // v0.0.7 and older could save a public http:// URL; Android then blocked it.
+  if (!normalized || isBlockedCleartextUrl(normalized)) {
     try {
       storage.delete(BACKEND_URL_KEY);
     } catch {
