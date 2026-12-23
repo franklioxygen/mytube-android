@@ -25,12 +25,14 @@ import { useAuth } from '../../../core/auth/AuthContext';
 import { canMutate } from '../../../core/utils/roleGate';
 import { useSnackbar } from '../../../app/providers';
 import type { MainStackParamList } from '../../../app/navigation/RootNavigator';
+import { useThemedStyles, type AppColors } from '../../../app/theme';
 import type { Video } from '../../../types';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'CollectionDetail'>;
 
 export function CollectionDetailScreen({ route }: Props) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
   const navigation = useNavigation<Props['navigation']>();
   const { width, height } = useWindowDimensions();
   const numColumns = getVideoCardColumns(width, height);
@@ -155,7 +157,7 @@ export function CollectionDetailScreen({ route }: Props) {
         }
       />
     ),
-    [onVideoPress, canEdit, confirmRemove, removingVideoId, isGrid, t]
+    [onVideoPress, canEdit, confirmRemove, removingVideoId, isGrid, styles, t]
   );
 
   const keyExtractor = useCallback((item: Video) => item.id, []);
@@ -249,79 +251,80 @@ export function CollectionDetailScreen({ route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#1a1a1a',
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  loadingText: {
-    color: '#aaa',
-    marginTop: 12,
-  },
-  errorText: {
-    color: '#f66',
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  errorBox: {
-    backgroundColor: '#332222',
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 12,
-  },
-  errorBoxText: {
-    color: '#ff8b8b',
-    fontSize: 13,
-  },
-  retryButton: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    backgroundColor: '#0a7ea4',
-    borderRadius: 8,
-  },
-  retryButtonText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  emptyText: {
-    color: '#888',
-    fontSize: 16,
-  },
-  header: {
-    padding: 16,
-    paddingBottom: 8,
-    backgroundColor: '#1a1a1a',
-    borderBottomWidth: 1,
-    borderBottomColor: '#333',
-  },
-  collectionName: {
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: '600',
-  },
-  list: {
-    padding: 16,
-    paddingBottom: 32,
-    flexGrow: 1,
-  },
-  columnWrapper: {
-    justifyContent: 'space-between',
-  },
-  removeBtn: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    marginRight: 8,
-    backgroundColor: '#5a2a2a',
-    borderRadius: 8,
-  },
-  removeBtnText: {
-    color: '#fff',
-    fontSize: 13,
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 24,
+    },
+    loadingText: {
+      color: colors.textSecondary,
+      marginTop: 12,
+    },
+    errorText: {
+      color: colors.error,
+      textAlign: 'center',
+      marginBottom: 16,
+    },
+    errorBox: {
+      backgroundColor: colors.errorSurface,
+      borderRadius: 8,
+      padding: 12,
+      marginBottom: 12,
+    },
+    errorBoxText: {
+      color: colors.onErrorSurface,
+      fontSize: 13,
+    },
+    retryButton: {
+      paddingHorizontal: 24,
+      paddingVertical: 12,
+      backgroundColor: colors.primary,
+      borderRadius: 8,
+    },
+    retryButtonText: {
+      color: colors.onPrimary,
+      fontWeight: '600',
+    },
+    emptyText: {
+      color: colors.textMuted,
+      fontSize: 16,
+    },
+    header: {
+      padding: 16,
+      paddingBottom: 8,
+      backgroundColor: colors.background,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    collectionName: {
+      color: colors.text,
+      fontSize: 20,
+      fontWeight: '600',
+    },
+    list: {
+      padding: 16,
+      paddingBottom: 32,
+      flexGrow: 1,
+    },
+    columnWrapper: {
+      justifyContent: 'space-between',
+    },
+    removeBtn: {
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      marginRight: 8,
+      backgroundColor: colors.dangerControlAlt,
+      borderRadius: 8,
+    },
+    removeBtnText: {
+      color: colors.text,
+      fontSize: 13,
+    },
+  });

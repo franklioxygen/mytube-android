@@ -19,6 +19,7 @@ import type { MainStackParamList } from '../../../app/navigation/RootNavigator';
 import { VideoCard } from '../../../app/components/VideoCard';
 import { getVideoCardColumns } from '../../../core/utils/layout';
 import { useVisibleVideos } from '../../../hooks/useVisibleVideos';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
 import type { Video } from '../../../types';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'Search'>;
@@ -33,6 +34,8 @@ function toSearchText(video: Video): string {
 
 export function SearchScreen({ route, navigation }: Props) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useAppTheme();
   const { width, height } = useWindowDimensions();
   const numColumns = getVideoCardColumns(width, height);
   const isGrid = numColumns > 1;
@@ -96,7 +99,7 @@ export function SearchScreen({ route, navigation }: Props) {
           value={searchText}
           onChangeText={setSearchText}
           placeholder={t('searchVideosPlaceholder')}
-          placeholderTextColor="#888"
+          placeholderTextColor={colors.textMuted}
           returnKeyType="search"
         />
         <Text style={styles.resultMeta}>
@@ -135,70 +138,71 @@ export function SearchScreen({ route, navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#1a1a1a',
-  },
-  header: {
-    padding: 16,
-    paddingBottom: 8,
-  },
-  input: {
-    height: 42,
-    backgroundColor: '#2a2a2a',
-    borderRadius: 8,
-    color: '#fff',
-    paddingHorizontal: 12,
-    fontSize: 14,
-    marginBottom: 8,
-  },
-  resultMeta: {
-    color: '#888',
-    fontSize: 12,
-  },
-  list: {
-    padding: 16,
-    paddingTop: 8,
-    paddingBottom: 32,
-    flexGrow: 1,
-  },
-  columnWrapper: {
-    justifyContent: 'space-between',
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  subtitle: {
-    color: '#888',
-    fontSize: 14,
-  },
-  errorText: {
-    color: '#f66',
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  errorBox: {
-    backgroundColor: '#332222',
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 12,
-  },
-  errorBoxText: {
-    color: '#ff8b8b',
-    fontSize: 13,
-  },
-  retryButton: {
-    backgroundColor: '#0a7ea4',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 8,
-  },
-  retryButtonText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    header: {
+      padding: 16,
+      paddingBottom: 8,
+    },
+    input: {
+      height: 42,
+      backgroundColor: colors.surface,
+      borderRadius: 8,
+      color: colors.text,
+      paddingHorizontal: 12,
+      fontSize: 14,
+      marginBottom: 8,
+    },
+    resultMeta: {
+      color: colors.textMuted,
+      fontSize: 12,
+    },
+    list: {
+      padding: 16,
+      paddingTop: 8,
+      paddingBottom: 32,
+      flexGrow: 1,
+    },
+    columnWrapper: {
+      justifyContent: 'space-between',
+    },
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 24,
+    },
+    subtitle: {
+      color: colors.textMuted,
+      fontSize: 14,
+    },
+    errorText: {
+      color: colors.error,
+      textAlign: 'center',
+      marginBottom: 12,
+    },
+    errorBox: {
+      backgroundColor: colors.errorSurface,
+      borderRadius: 8,
+      padding: 12,
+      marginBottom: 12,
+    },
+    errorBoxText: {
+      color: colors.onErrorSurface,
+      fontSize: 13,
+    },
+    retryButton: {
+      backgroundColor: colors.primary,
+      paddingHorizontal: 20,
+      paddingVertical: 10,
+      borderRadius: 8,
+    },
+    retryButtonText: {
+      color: colors.onPrimary,
+      fontWeight: '600',
+    },
+  });

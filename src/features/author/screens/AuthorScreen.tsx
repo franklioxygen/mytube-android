@@ -19,6 +19,7 @@ import type { MainStackParamList } from '../../../app/navigation/RootNavigator';
 import { VideoCard } from '../../../app/components/VideoCard';
 import { getVideoCardColumns } from '../../../core/utils/layout';
 import { useVisibleVideos } from '../../../hooks/useVisibleVideos';
+import { useThemedStyles, type AppColors } from '../../../app/theme';
 import type { Video } from '../../../types';
 
 interface AuthorScreenProps {
@@ -36,6 +37,7 @@ function getUniqueAuthors(videos: Video[]): string[] {
 
 export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
   const { width, height } = useWindowDimensions();
   const numColumns = getVideoCardColumns(width, height);
   const isGrid = numColumns > 1;
@@ -82,7 +84,7 @@ export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
         <Text style={styles.chevron}>›</Text>
       </TouchableOpacity>
     ),
-    [onAuthorSelect]
+    [onAuthorSelect, styles]
   );
 
   const renderVideoItem = useCallback(
@@ -165,75 +167,76 @@ export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#1a1a1a',
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-    backgroundColor: '#1a1a1a',
-  },
-  loadingText: {
-    color: '#aaa',
-    marginTop: 12,
-  },
-  errorText: {
-    color: '#f66',
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  errorBox: {
-    backgroundColor: '#332222',
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 12,
-  },
-  errorBoxText: {
-    color: '#ff8b8b',
-    fontSize: 13,
-  },
-  retryButton: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    backgroundColor: '#0a7ea4',
-    borderRadius: 8,
-  },
-  retryButtonText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  emptyText: {
-    color: '#888',
-    fontSize: 16,
-  },
-  list: {
-    padding: 16,
-    paddingBottom: 32,
-    flexGrow: 1,
-  },
-  columnWrapper: {
-    justifyContent: 'space-between',
-  },
-  authorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-    backgroundColor: '#2a2a2a',
-    borderRadius: 12,
-    marginBottom: 8,
-  },
-  authorName: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '500',
-  },
-  chevron: {
-    color: '#888',
-    fontSize: 20,
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 24,
+      backgroundColor: colors.background,
+    },
+    loadingText: {
+      color: colors.textSecondary,
+      marginTop: 12,
+    },
+    errorText: {
+      color: colors.error,
+      textAlign: 'center',
+      marginBottom: 16,
+    },
+    errorBox: {
+      backgroundColor: colors.errorSurface,
+      borderRadius: 8,
+      padding: 12,
+      marginBottom: 12,
+    },
+    errorBoxText: {
+      color: colors.onErrorSurface,
+      fontSize: 13,
+    },
+    retryButton: {
+      paddingHorizontal: 24,
+      paddingVertical: 12,
+      backgroundColor: colors.primary,
+      borderRadius: 8,
+    },
+    retryButtonText: {
+      color: colors.onPrimary,
+      fontWeight: '600',
+    },
+    emptyText: {
+      color: colors.textMuted,
+      fontSize: 16,
+    },
+    list: {
+      padding: 16,
+      paddingBottom: 32,
+      flexGrow: 1,
+    },
+    columnWrapper: {
+      justifyContent: 'space-between',
+    },
+    authorRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      padding: 16,
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      marginBottom: 8,
+    },
+    authorName: {
+      color: colors.text,
+      fontSize: 16,
+      fontWeight: '500',
+    },
+    chevron: {
+      color: colors.textMuted,
+      fontSize: 20,
+    },
+  });

@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { DownloadRepository, downloadQueryKeys } from '../../../core/repositories';
 import { useCanPoll, usePollingQuery } from '../../../core/utils/polling';
 import { i18n } from '../../../app/i18n';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
 import type { DownloadHistoryItem, DownloadInfo } from '../../../types';
 
 /** The backend reports progress as a percentage, so 0.5 means 0.5%. */
@@ -91,6 +92,8 @@ type Section = {
 
 export function DownloadsScreen() {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useAppTheme();
   const canPoll = useCanPoll();
 
   const statusQuery = usePollingQuery({
@@ -208,7 +211,7 @@ export function DownloadsScreen() {
       contentContainerStyle={styles.content}
       keyExtractor={(item, index) => getItemKey(item, index)}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor="#0a7ea4" />
+        <RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={colors.accent} />
       }
       ListHeaderComponent={
         refreshError != null ? (
@@ -314,82 +317,83 @@ export function DownloadsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#1a1a1a',
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 32,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#1a1a1a',
-    padding: 24,
-  },
-  loadingText: {
-    color: '#aaa',
-    marginTop: 12,
-  },
-  sectionHeader: {
-    backgroundColor: '#1a1a1a',
-    paddingTop: 8,
-    paddingBottom: 4,
-  },
-  sectionFooter: {
-    color: '#888',
-    fontSize: 12,
-    paddingVertical: 8,
-    textAlign: 'center',
-  },
-  sectionTitle: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 6,
-  },
-  sectionMeta: {
-    color: '#888',
-    fontSize: 13,
-    marginBottom: 10,
-  },
-  emptyText: {
-    color: '#888',
-    fontSize: 14,
-  },
-  card: {
-    backgroundColor: '#2a2a2a',
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 8,
-  },
-  cardTitle: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  cardMeta: {
-    color: '#aaa',
-    fontSize: 13,
-    marginBottom: 2,
-  },
-  cardError: {
-    color: '#ff8b8b',
-    fontSize: 13,
-    marginTop: 4,
-  },
-  errorBox: {
-    backgroundColor: '#332222',
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 12,
-  },
-  errorText: {
-    color: '#ff8b8b',
-    fontSize: 13,
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: 16,
+      paddingBottom: 32,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: colors.background,
+      padding: 24,
+    },
+    loadingText: {
+      color: colors.textSecondary,
+      marginTop: 12,
+    },
+    sectionHeader: {
+      backgroundColor: colors.background,
+      paddingTop: 8,
+      paddingBottom: 4,
+    },
+    sectionFooter: {
+      color: colors.textMuted,
+      fontSize: 12,
+      paddingVertical: 8,
+      textAlign: 'center',
+    },
+    sectionTitle: {
+      color: colors.text,
+      fontSize: 18,
+      fontWeight: '600',
+      marginBottom: 6,
+    },
+    sectionMeta: {
+      color: colors.textMuted,
+      fontSize: 13,
+      marginBottom: 10,
+    },
+    emptyText: {
+      color: colors.textMuted,
+      fontSize: 14,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 10,
+      padding: 12,
+      marginBottom: 8,
+    },
+    cardTitle: {
+      color: colors.text,
+      fontSize: 15,
+      fontWeight: '600',
+      marginBottom: 4,
+    },
+    cardMeta: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      marginBottom: 2,
+    },
+    cardError: {
+      color: colors.onErrorSurface,
+      fontSize: 13,
+      marginTop: 4,
+    },
+    errorBox: {
+      backgroundColor: colors.errorSurface,
+      borderRadius: 8,
+      padding: 12,
+      marginBottom: 12,
+    },
+    errorText: {
+      color: colors.onErrorSurface,
+      fontSize: 13,
+    },
+  });

@@ -31,6 +31,7 @@ import {
   type SupportedLocaleCode,
 } from '../../../app/providers/LanguageProvider';
 import { i18n } from '../../../app/i18n';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
 import type { Settings } from '../../../types';
 
 type ThemeValue = 'light' | 'dark' | 'system';
@@ -62,6 +63,8 @@ interface SettingsScreenProps {
 
 export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenProps) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useAppTheme();
   const { language, setLanguage } = useLanguage();
   const { role, loginRequired, logout } = useAuth();
   const queryClient = useQueryClient();
@@ -321,7 +324,7 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
                     onChangeText={setEditWebsiteName}
                     maxLength={15}
                     placeholder={t('settings:websiteName')}
-                    placeholderTextColor="#888"
+                    placeholderTextColor={colors.textMuted}
                   />
                   <View style={styles.toggleRow}>
                     <Text style={styles.toggleLabel}>{t('settings:autoPlay')}</Text>
@@ -409,7 +412,7 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
                     value={editCloudflaredToken}
                     onChangeText={setEditCloudflaredToken}
                     placeholder={t('settings:tunnelToken')}
-                    placeholderTextColor="#888"
+                    placeholderTextColor={colors.textMuted}
                     secureTextEntry
                     autoComplete="off"
                     autoCapitalize="none"
@@ -513,272 +516,273 @@ export function SettingsScreen({ onLogout, onChangeBackendUrl }: SettingsScreenP
 const TABLET_MAX_WIDTH = 960;
 const TABLET_GAP = 16;
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#1a1a1a',
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 32,
-  },
-  contentTablet: {
-    padding: 24,
-    paddingBottom: 40,
-    alignItems: 'center',
-  },
-  inner: {
-    width: '100%',
-  },
-  innerTablet: {
-    maxWidth: TABLET_MAX_WIDTH,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  loadingText: {
-    color: '#aaa',
-    marginTop: 12,
-  },
-  errorBanner: {
-    backgroundColor: '#332222',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 16,
-  },
-  errorText: {
-    color: '#f66',
-    marginBottom: 8,
-  },
-  retryLink: {
-    color: '#0a7ea4',
-    fontWeight: '600',
-  },
-  sectionsGrid: {
-    // phone: stacked, default vertical layout
-  },
-  sectionsGridTablet: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: TABLET_GAP,
-  },
-  section: {
-    backgroundColor: '#222',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-  },
-  sectionHalf: {
-    flexBasis: 0,
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 280,
-    marginBottom: 0,
-  },
-  sectionFull: {
-    flexBasis: '100%',
-    marginBottom: 0,
-  },
-  sectionTitle: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 12,
-  },
-  row: {
-    color: '#ccc',
-    fontSize: 14,
-    marginBottom: 4,
-  },
-  rowHint: {
-    color: '#888',
-    fontSize: 12,
-    marginTop: 2,
-  },
-  languageRow: {
-    marginBottom: 4,
-  },
-  languageValue: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '500',
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  modalContent: {
-    backgroundColor: '#2a2a2a',
-    borderRadius: 12,
-    padding: 20,
-    width: '100%',
-    maxWidth: 320,
-  },
-  modalTitle: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 16,
-    textAlign: 'center',
-  },
-  modalOption: {
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    marginBottom: 8,
-    backgroundColor: '#333',
-  },
-  modalOptionActive: {
-    backgroundColor: '#0a7ea4',
-  },
-  modalOptionText: {
-    color: '#ccc',
-    fontSize: 16,
-  },
-  modalOptionTextActive: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  modalCancel: {
-    marginTop: 12,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  modalCancelText: {
-    color: '#888',
-    fontSize: 16,
-  },
-  label: {
-    color: '#aaa',
-    fontSize: 14,
-    marginBottom: 6,
-  },
-  subsectionTitle: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '600',
-    marginBottom: 8,
-    marginTop: 12,
-  },
-  input: {
-    backgroundColor: '#2a2a2a',
-    borderRadius: 8,
-    padding: 12,
-    color: '#fff',
-    fontSize: 16,
-    marginBottom: 16,
-  },
-  themeRow: {
-    flexDirection: 'row',
-    marginBottom: 16,
-    gap: 8,
-  },
-  themeOption: {
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    backgroundColor: '#333',
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  themeOptionActive: {
-    backgroundColor: '#0a7ea4',
-  },
-  themeOptionText: {
-    color: '#ccc',
-    fontSize: 14,
-  },
-  themeOptionTextActive: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  toggleLabel: {
-    color: '#ccc',
-    fontSize: 14,
-    marginRight: 12,
-    flex: 1,
-  },
-  toggleButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 18,
-    borderRadius: 8,
-    backgroundColor: '#333',
-    minWidth: 90,
-    alignItems: 'center',
-  },
-  toggleButtonActive: {
-    backgroundColor: '#0a7ea4',
-  },
-  toggleButtonText: {
-    color: '#ccc',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  toggleButtonTextActive: {
-    color: '#fff',
-  },
-  inlineError: {
-    color: '#f66',
-    fontSize: 13,
-    marginBottom: 12,
-  },
-  saveButton: {
-    backgroundColor: '#0a7ea4',
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  saveButtonTablet: {
-    alignSelf: 'flex-start',
-    minWidth: 160,
-  },
-  saveButtonDisabled: {
-    backgroundColor: '#444',
-    opacity: 0.7,
-  },
-  saveButtonText: {
-    color: '#fff',
-    fontWeight: '600',
-    fontSize: 15,
-  },
-  role: {
-    color: '#aaa',
-    marginBottom: 12,
-  },
-  button: {
-    backgroundColor: '#333',
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  buttonDanger: {
-    backgroundColor: '#5a2222',
-  },
-  buttonText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  linkButton: {
-    marginTop: 8,
-  },
-  linkText: {
-    color: '#0a7ea4',
-    fontWeight: '600',
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: 16,
+      paddingBottom: 32,
+    },
+    contentTablet: {
+      padding: 24,
+      paddingBottom: 40,
+      alignItems: 'center',
+    },
+    inner: {
+      width: '100%',
+    },
+    innerTablet: {
+      maxWidth: TABLET_MAX_WIDTH,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 24,
+    },
+    loadingText: {
+      color: colors.textSecondary,
+      marginTop: 12,
+    },
+    errorBanner: {
+      backgroundColor: colors.errorSurface,
+      padding: 12,
+      borderRadius: 8,
+      marginBottom: 16,
+    },
+    errorText: {
+      color: colors.error,
+      marginBottom: 8,
+    },
+    retryLink: {
+      color: colors.accent,
+      fontWeight: '600',
+    },
+    sectionsGrid: {
+      // phone: stacked, default vertical layout
+    },
+    sectionsGridTablet: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: TABLET_GAP,
+    },
+    section: {
+      backgroundColor: colors.surfacePanel,
+      borderRadius: 12,
+      padding: 16,
+      marginBottom: 16,
+    },
+    sectionHalf: {
+      flexBasis: 0,
+      flexGrow: 1,
+      flexShrink: 1,
+      minWidth: 280,
+      marginBottom: 0,
+    },
+    sectionFull: {
+      flexBasis: '100%',
+      marginBottom: 0,
+    },
+    sectionTitle: {
+      color: colors.text,
+      fontSize: 18,
+      fontWeight: '600',
+      marginBottom: 12,
+    },
+    row: {
+      color: colors.textBody,
+      fontSize: 14,
+      marginBottom: 4,
+    },
+    rowHint: {
+      color: colors.textMuted,
+      fontSize: 12,
+      marginTop: 2,
+    },
+    languageRow: {
+      marginBottom: 4,
+    },
+    languageValue: {
+      color: colors.text,
+      fontSize: 16,
+      fontWeight: '500',
+    },
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: colors.scrim,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 24,
+    },
+    modalContent: {
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      padding: 20,
+      width: '100%',
+      maxWidth: 320,
+    },
+    modalTitle: {
+      color: colors.text,
+      fontSize: 18,
+      fontWeight: '600',
+      marginBottom: 16,
+      textAlign: 'center',
+    },
+    modalOption: {
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      borderRadius: 8,
+      marginBottom: 8,
+      backgroundColor: colors.control,
+    },
+    modalOptionActive: {
+      backgroundColor: colors.primary,
+    },
+    modalOptionText: {
+      color: colors.textBody,
+      fontSize: 16,
+    },
+    modalOptionTextActive: {
+      color: colors.onPrimary,
+      fontWeight: '600',
+    },
+    modalCancel: {
+      marginTop: 12,
+      paddingVertical: 12,
+      alignItems: 'center',
+    },
+    modalCancelText: {
+      color: colors.textMuted,
+      fontSize: 16,
+    },
+    label: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      marginBottom: 6,
+    },
+    subsectionTitle: {
+      color: colors.text,
+      fontSize: 15,
+      fontWeight: '600',
+      marginBottom: 8,
+      marginTop: 12,
+    },
+    input: {
+      backgroundColor: colors.surface,
+      borderRadius: 8,
+      padding: 12,
+      color: colors.text,
+      fontSize: 16,
+      marginBottom: 16,
+    },
+    themeRow: {
+      flexDirection: 'row',
+      marginBottom: 16,
+      gap: 8,
+    },
+    themeOption: {
+      flex: 1,
+      paddingVertical: 12,
+      paddingHorizontal: 16,
+      backgroundColor: colors.control,
+      borderRadius: 8,
+      alignItems: 'center',
+    },
+    themeOptionActive: {
+      backgroundColor: colors.primary,
+    },
+    themeOptionText: {
+      color: colors.textBody,
+      fontSize: 14,
+    },
+    themeOptionTextActive: {
+      color: colors.onPrimary,
+      fontWeight: '600',
+    },
+    toggleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 16,
+    },
+    toggleLabel: {
+      color: colors.textBody,
+      fontSize: 14,
+      marginRight: 12,
+      flex: 1,
+    },
+    toggleButton: {
+      paddingVertical: 10,
+      paddingHorizontal: 18,
+      borderRadius: 8,
+      backgroundColor: colors.control,
+      minWidth: 90,
+      alignItems: 'center',
+    },
+    toggleButtonActive: {
+      backgroundColor: colors.primary,
+    },
+    toggleButtonText: {
+      color: colors.textBody,
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    toggleButtonTextActive: {
+      color: colors.onPrimary,
+    },
+    inlineError: {
+      color: colors.error,
+      fontSize: 13,
+      marginBottom: 12,
+    },
+    saveButton: {
+      backgroundColor: colors.primary,
+      paddingVertical: 14,
+      paddingHorizontal: 24,
+      borderRadius: 8,
+      alignItems: 'center',
+      marginTop: 8,
+    },
+    saveButtonTablet: {
+      alignSelf: 'flex-start',
+      minWidth: 160,
+    },
+    saveButtonDisabled: {
+      backgroundColor: colors.controlDisabled,
+      opacity: 0.7,
+    },
+    saveButtonText: {
+      color: colors.onPrimary,
+      fontWeight: '600',
+      fontSize: 15,
+    },
+    role: {
+      color: colors.textSecondary,
+      marginBottom: 12,
+    },
+    button: {
+      backgroundColor: colors.control,
+      paddingVertical: 14,
+      paddingHorizontal: 20,
+      borderRadius: 8,
+      alignItems: 'center',
+      marginTop: 8,
+    },
+    buttonDanger: {
+      backgroundColor: colors.dangerControl,
+    },
+    buttonText: {
+      color: colors.text,
+      fontWeight: '600',
+    },
+    linkButton: {
+      marginTop: 8,
+    },
+    linkText: {
+      color: colors.accent,
+      fontWeight: '600',
+    },
+  });
