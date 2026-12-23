@@ -3,12 +3,23 @@
  */
 
 import { apiGet } from '../client';
+import {
+  SubscriptionListSchema,
+  SubscriptionTaskListSchema,
+  parseWithSchema,
+} from '../schemas';
 import type { Subscription, SubscriptionTask } from '../../../types';
 
-export function getSubscriptions(): Promise<Subscription[]> {
-  return apiGet<Subscription[]>('/subscriptions');
+export async function getSubscriptions(): Promise<Subscription[]> {
+  const raw = await apiGet<unknown>('/subscriptions');
+  return parseWithSchema(SubscriptionListSchema, raw, 'getSubscriptions');
 }
 
-export function getSubscriptionTasks(): Promise<SubscriptionTask[]> {
-  return apiGet<SubscriptionTask[]>('/subscriptions/tasks');
+export async function getSubscriptionTasks(): Promise<SubscriptionTask[]> {
+  const raw = await apiGet<unknown>('/subscriptions/tasks');
+  return parseWithSchema(
+    SubscriptionTaskListSchema,
+    raw,
+    'getSubscriptionTasks'
+  );
 }

@@ -13,6 +13,7 @@ import {
 } from '../csrf';
 import { parseApiError } from '../errors';
 import { buildInFlightKey } from '../inFlight';
+import { assertOutboundUrlAllowed } from '../runtimeBaseUrl';
 import {
   LoginResponseSchema,
   PasswordEnabledSchema,
@@ -128,9 +129,10 @@ export async function bestEffortLogoutFromBaseUrl(baseUrl: string): Promise<void
 
   // Uses axios directly: the shared client always targets the current backend,
   // which has already changed by the time this request is sent.
+  const logoutUrl = `${normalizedBaseUrl}/settings/logout`;
   const postLogout = () => {
     const csrfToken = getCsrfToken(normalizedBaseUrl);
-    return axios.post(`${normalizedBaseUrl}/settings/logout`, undefined, {
+    return axios.post(logoutUrl, undefined, {
       withCredentials: true,
       timeout: RESET_LOGOUT_TIMEOUT_MS,
       validateStatus: () => true,
@@ -142,6 +144,7 @@ export async function bestEffortLogoutFromBaseUrl(baseUrl: string): Promise<void
   };
 
   try {
+    assertOutboundUrlAllowed(logoutUrl, normalizedBaseUrl);
     let response = await postLogout();
     if (
       isCsrfRejection(parseApiError(response.status, response.data)) &&

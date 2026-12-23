@@ -1,42 +1,26 @@
 /**
  * Client-side models per 03-data-models.md and web frontend parity.
- * Critical: video.progress is number in seconds; visibility 1 = visible, 0 = hidden.
+ *
+ * Types of validated responses are derived from the schemas in
+ * src/core/api/schemas: change the fields there. The rest have no schema.
  */
 
-export interface Subtitle {
-  language: string;
-  filename: string;
-  path: string;
-}
+import type { z } from 'zod';
+import type {
+  DownloadHistoryItemFields,
+  DownloadInfoFields,
+  LoginFailureFields,
+  LoginSuccessSchema,
+  PasswordEnabledFields,
+  SettingsFields,
+  SubscriptionFields,
+  SubscriptionTaskFields,
+  SubtitleFields,
+  VideoFields,
+} from '../core/api/schemas';
 
-export interface Video {
-  id: string;
-  title: string;
-  author?: string;
-  source?: 'youtube' | 'bilibili' | 'local' | 'missav' | string;
-  sourceUrl?: string;
-  date?: string;
-  addedAt?: string;
-  createdAt?: string;
-  updatedAt?: string;
-  videoPath?: string;
-  thumbnailPath?: string | null;
-  thumbnailUrl?: string;
-  signedUrl?: string;
-  signedThumbnailUrl?: string;
-  description?: string;
-  duration?: string;
-  fileSize?: string;
-  tags?: string[];
-  rating?: number;
-  viewCount?: number;
-  progress?: number;
-  lastPlayedAt?: number;
-  visibility?: number;
-  subtitles?: Subtitle[];
-  authorAvatarFilename?: string;
-  authorAvatarPath?: string;
-}
+export type Subtitle = SubtitleFields;
+export type Video = VideoFields;
 
 export interface Comment {
   id: string;
@@ -65,38 +49,10 @@ export type DownloadHistoryStatus =
   | string;
 
 /** Active or queued download (GET /api/download-status). */
-export interface DownloadInfo {
-  id: string;
-  title?: string;
-  author?: string;
-  /** Epoch milliseconds. */
-  timestamp?: number;
-  /** Percent, 0-100. */
-  progress?: number;
-  speed?: string;
-  totalSize?: string;
-  downloadedSize?: string;
-  filename?: string;
-  sourceUrl?: string;
-  type?: string;
-  [key: string]: unknown;
-}
+export type DownloadInfo = DownloadInfoFields;
 
 /** Finished download (GET /api/downloads/history). */
-export interface DownloadHistoryItem {
-  id: string;
-  title?: string;
-  author?: string;
-  status?: DownloadHistoryStatus;
-  /** Epoch milliseconds. */
-  finishedAt?: number;
-  /** Error text, or a JSON note when a download was saved with gaps. */
-  error?: string;
-  sourceUrl?: string;
-  totalSize?: string;
-  videoId?: string;
-  [key: string]: unknown;
-}
+export type DownloadHistoryItem = DownloadHistoryItemFields;
 
 export interface DownloadStatusResponse {
   activeDownloads: DownloadInfo[];
@@ -104,20 +60,7 @@ export interface DownloadStatusResponse {
 }
 
 /** Subscription DTO (GET /api/subscriptions). */
-export interface Subscription {
-  id: string;
-  author?: string;
-  authorUrl?: string;
-  /** Check interval in minutes. */
-  interval?: number;
-  /** Epoch milliseconds; null until the first check. */
-  lastCheck?: number | null;
-  downloadCount?: number | null;
-  platform?: string | null;
-  /** 0 = active, 1 = paused. */
-  paused?: number | null;
-  [key: string]: unknown;
-}
+export type Subscription = SubscriptionFields;
 
 export type SubscriptionTaskStatus =
   | 'active'
@@ -127,26 +70,7 @@ export type SubscriptionTaskStatus =
   | string;
 
 /** Subscription task DTO (GET /api/subscriptions/tasks). */
-export interface SubscriptionTask {
-  id: string;
-  subscriptionId?: string;
-  author?: string;
-  authorUrl?: string;
-  platform?: string;
-  playlistName?: string;
-  status?: SubscriptionTaskStatus;
-  totalVideos?: number;
-  currentVideoIndex?: number;
-  failedCount?: number;
-  downloadedCount?: number;
-  skippedCount?: number;
-  /** Error text, or JSON when planning failed; see planningError. */
-  error?: string;
-  planningError?: { message: string };
-  createdAt?: number;
-  updatedAt?: number;
-  [key: string]: unknown;
-}
+export type SubscriptionTask = SubscriptionTaskFields;
 
 /** Search result item (online search). */
 export interface SearchResultItem {
@@ -165,29 +89,11 @@ export interface ApiResponse<T> {
   message?: string;
 }
 
-export interface PasswordEnabledResponse {
-  enabled: boolean;
-  waitTime?: number;
-  loginRequired?: boolean;
-  visitorUserEnabled?: boolean;
-  isVisitorPasswordSet?: boolean;
-  passwordLoginAllowed?: boolean;
-  allowResetPassword?: boolean;
-  websiteName?: string;
-}
+export type PasswordEnabledResponse = PasswordEnabledFields;
 
-export interface LoginSuccess {
-  success: true;
-  role: 'admin' | 'visitor';
-}
+export type LoginSuccess = z.output<typeof LoginSuccessSchema>;
 
-export interface LoginFailure {
-  success: false;
-  waitTime?: number;
-  failedAttempts?: number;
-  message?: string;
-  statusCode?: number;
-}
+export type LoginFailure = LoginFailureFields;
 
 export type LoginResponse = LoginSuccess | LoginFailure;
 
@@ -200,22 +106,8 @@ export interface PasskeyAuthBeginResponse {
   challenge: string;
 }
 
-export interface Settings {
-  loginEnabled?: boolean;
-  isPasswordSet?: boolean;
-  isVisitorPasswordSet?: boolean;
-  language?: string;
-  theme?: 'light' | 'dark' | 'system';
-  websiteName?: string;
-  itemsPerPage?: number;
-  infiniteScroll?: boolean;
-  showYoutubeSearch?: boolean;
-  cloudflaredTunnelEnabled?: boolean;
-  cloudflaredToken?: string;
-  defaultAutoPlay?: boolean;
-  tags?: string[];
-  [key: string]: unknown;
-}
+/** Indexable: the backend has many more settings than the client names. */
+export type Settings = SettingsFields & { [key: string]: unknown };
 
 export interface ViewIncrementResponse {
   success: true;
