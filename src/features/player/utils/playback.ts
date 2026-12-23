@@ -1,3 +1,4 @@
+import { parseDateMs } from '../../../core/utils/date';
 import { formatSecondsToDuration, parseDurationToSeconds } from '../../../core/utils/duration';
 import type { Video } from '../../../types';
 
@@ -59,15 +60,8 @@ export function getResolutionLabel(height: number): string {
 
 /** Format YYYYMMDD or ISO-like date strings to YYYY-MM-DD; returns null when not parseable. */
 export function formatDate(date: string | undefined): string | null {
-  if (!date) return null;
-  if (/^\d{8}$/.test(date)) {
-    return `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`;
-  }
-  const ms = new Date(date).getTime();
-  if (Number.isFinite(ms) && ms > 0) {
-    return new Date(ms).toISOString().split('T')[0];
-  }
-  return null;
+  const ms = parseDateMs(date);
+  return ms == null ? null : new Date(ms).toISOString().split('T')[0];
 }
 
 export function formatSeconds(secs: number): string {

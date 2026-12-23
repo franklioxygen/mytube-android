@@ -72,23 +72,6 @@ export type SubscriptionTaskStatus =
 /** Subscription task DTO (GET /api/subscriptions/tasks). */
 export type SubscriptionTask = SubscriptionTaskFields;
 
-/** Search result item (online search). */
-export interface SearchResultItem {
-  id?: string;
-  title: string;
-  author?: string;
-  thumbnailUrl?: string;
-  sourceUrl?: string;
-  [key: string]: unknown;
-}
-
-/** API response wrapper used by backend. */
-export interface ApiResponse<T> {
-  success: true;
-  data: T;
-  message?: string;
-}
-
 export type PasswordEnabledResponse = PasswordEnabledFields;
 
 export type LoginSuccess = z.output<typeof LoginSuccessSchema>;
@@ -117,12 +100,6 @@ export interface ViewIncrementResponse {
 export interface RateResponse {
   success: true;
   video: Video;
-}
-
-export interface ProgressUpdateResponse {
-  success: true;
-  data: { progress: number };
-  message?: string;
 }
 
 export interface CloudSignedUrlResponse {

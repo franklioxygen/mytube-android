@@ -24,6 +24,7 @@ import {
   CollectionRepository,
   collectionQueryKeys,
 } from '../../../core/repositories';
+import { parseDateMs } from '../../../core/utils/date';
 import { getThumbnailUrl } from '../../../core/utils/mediaUrl';
 import { getVideoCardColumns } from '../../../core/utils/layout';
 import { formatDuration } from '../../../core/utils/formatDuration';
@@ -69,9 +70,7 @@ interface HomeScreenProps {
 }
 
 function toMs(d: string | number | undefined): number {
-  if (d == null) return 0;
-  const ms = typeof d === 'number' ? d : new Date(d).getTime();
-  return isNaN(ms) ? 0 : ms;
+  return parseDateMs(d) ?? 0;
 }
 
 const HOUR_MS = 60 * 60 * 1000;
