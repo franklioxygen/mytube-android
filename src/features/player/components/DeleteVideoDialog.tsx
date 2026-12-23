@@ -4,7 +4,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSnackbar } from '../../../app/providers';
 import { useThemedStyles, type AppColors } from '../../../app/theme';
-import { VideoRepository, videoQueryKeys } from '../../../core/repositories';
+import {
+  VideoRepository,
+  collectionQueryKeys,
+  videoQueryKeys,
+} from '../../../core/repositories';
 import type { Video } from '../../../types';
 import { OverlayModal } from './OverlayModal';
 
@@ -27,6 +31,8 @@ export function DeleteVideoDialog({
     mutationFn: () => VideoRepository.deleteVideo(video.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: videoQueryKeys.all });
+      // The backend also takes it out of its collections.
+      queryClient.invalidateQueries({ queryKey: collectionQueryKeys.all });
       onClose();
       onDeleted();
     },

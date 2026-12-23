@@ -1,5 +1,5 @@
 import React from 'react';
-import { AppState, Linking, Share, StyleSheet } from 'react-native';
+import { AppState, Dimensions, Linking, Share, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { i18n } from '../../../src/app/i18n';
@@ -8,6 +8,7 @@ import { palettes } from '../../../src/app/theme/colors';
 import { VideoDetailScreen } from '../../../src/features/player/screens/VideoDetailScreen';
 import { setRuntimeApiBaseUrl } from '../../../src/core/api/runtimeBaseUrl';
 import { AddToCollectionDialog } from '../../../src/features/player/components/AddToCollectionDialog';
+import { getResumeSeconds } from '../../../src/features/player/utils/playback';
 import type { Collection, Video } from '../../../src/types';
 
 const mockSeek = jest.fn();
@@ -292,6 +293,16 @@ describe('progress and views', () => {
     expect(player().props.source).toBe(source);
   });
 
+  test('a finished video is saved at its end, from where it starts over', async () => {
+    await renderScreen({ playback: { autoPlay: true } });
+    await emit('onLoad', { duration: 100.4, naturalSize: { height: 720 } });
+    await startPlaying();
+    await emit('onProgress', { currentTime: 95 });
+    await emit('onEnd');
+    expect(mockApi.putVideoProgress.mock.calls).toEqual([['a', 99]]);
+    expect(getResumeSeconds(makeVideo('a', { progress: 99 }))).toBe(0);
+  });
+
   test('counts one view per visit and saves when paused', async () => {
     await renderScreen({ playback: { autoPlay: true } });
     await startPlaying();
@@ -333,6 +344,22 @@ describe('progress and views', () => {
     const children = track.children as { props: { pointerEvents?: string } }[];
     expect(children.map(child => child.props.pointerEvents)).toEqual(['none', 'none', 'none']);
   });
+});
+
+test('turning a tablet keeps the player, and with it the position', async () => {
+  const original = Dimensions.get('window');
+  const turn = (width: number, height: number) =>
+    act(async () => Dimensions.set({ window: { ...original, width, height } }));
+  try {
+    await turn(800, 1280);
+    await renderScreen({ playback: { autoPlay: true } });
+    await startPlaying();
+    await turn(1280, 800);
+    await turn(800, 1280);
+    expect(mockMounts).toBe(1);
+  } finally {
+    await turn(original.width, original.height);
+  }
 });
 
 test('a playback error offers a retry that recreates the player at the same position', async () => {
@@ -460,6 +487,7 @@ test('the tags sheet stays above the navigation bar and keeps unsaved input', as
 
 test('deleting leaves the screen without saving the position of the deleted video', async () => {
   mockApi.deleteVideo.mockResolvedValue({ success: true });
+  client.setQueryData(['collections'], []);
   const onBack = jest.fn();
   await renderScreen({ onBack, playback: { autoPlay: true } });
   await startPlaying();
@@ -468,6 +496,7 @@ test('deleting leaves the screen without saving the position of the deleted vide
   await act(async () => { fireEvent.press(screen.getByText('Delete')); });
   await settle();
   expect(mockApi.deleteVideo).toHaveBeenCalledWith('a');
+  expect(client.getQueryState(['collections'])?.isInvalidated).toBe(true);
   expect(onBack).toHaveBeenCalledTimes(1);
   screen.unmount();
   expect(mockApi.putVideoProgress).not.toHaveBeenCalled();

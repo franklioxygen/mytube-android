@@ -88,8 +88,6 @@ function VideoDetail({
     onOpenVideo: onVideoPress,
   });
 
-  // Turning a tablet switches the layout and recreates everything inside it, so
-  // state that has to survive that is kept here.
   const { rating, rate } = useVideoRating(videoId, video);
   const { tags, addTag, removeTag } = useVideoTags(videoId, video, canWrite);
   const comments = useVideoComments(videoId);
@@ -206,9 +204,11 @@ function VideoDetail({
 
   return (
     <View style={styles.container}>
-      {isTabletLandscape ? (
-        <View style={styles.tabletRow}>
-          <View style={styles.tabletMain}>{mainColumn}</View>
+      {/* Both layouts share these parents. Different ones would recreate the player
+          when a tablet is turned, and it would restart where the video was opened. */}
+      <View style={[styles.layout, isTabletLandscape && styles.layoutRow]}>
+        <View style={styles.main}>{mainColumn}</View>
+        {isTabletLandscape && (
           <View style={styles.upNextSidebar}>
             {upNextHeader}
             <FlatList
@@ -220,10 +220,8 @@ function VideoDetail({
               ListEmptyComponent={UpNextEmpty}
             />
           </View>
-        </View>
-      ) : (
-        mainColumn
-      )}
+        )}
+      </View>
 
       <SpeedDialog
         {...dialogProps('speed')}
@@ -295,11 +293,13 @@ const makeStyles = (colors: AppColors) =>
     upNextInline: {
       paddingTop: 4,
     },
-    tabletRow: {
+    layout: {
       flex: 1,
+    },
+    layoutRow: {
       flexDirection: 'row',
     },
-    tabletMain: {
+    main: {
       flex: 1,
     },
     upNextSidebar: {

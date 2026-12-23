@@ -147,7 +147,9 @@ export function usePlayer({
     if (isLooping) return;
     handleEnded();
     clock.set(0);
-    recordProgress(0);
+    // The end and not 0, which the backend ignores for a video watched further than
+    // 30 s. Same value as the web client; getResumeSeconds starts it over.
+    recordProgress(Math.max(0, Math.floor(duration) - 1));
     saveProgressNow();
     if (!autoPlayNext || nextVideoId == null) return;
     if (isFullscreen) {
