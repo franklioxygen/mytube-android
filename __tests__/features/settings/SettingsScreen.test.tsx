@@ -36,13 +36,10 @@ const serverSettings = {
 
 let queryClient: QueryClient;
 
-/** Requests, query notifications and renders each take a turn of the timer queue. */
 async function flush() {
-  await act(async () => {
-    for (let turn = 0; turn < 5; turn++) {
-      await new Promise<void>(resolve => setTimeout(resolve, 0));
-    }
-  });
+  // React Query notifies on a timer. The timers are fake, so a slow machine cannot
+  // make this return too early.
+  await act(() => jest.advanceTimersByTimeAsync(10));
 }
 
 async function renderSettings() {
@@ -73,6 +70,7 @@ function mockVersion(releaseUrl: string) {
 
 describe('SettingsScreen', () => {
   beforeEach(async () => {
+    jest.useFakeTimers();
     jest.clearAllMocks();
     mockAuth.role = 'admin';
     api.getSettings.mockResolvedValue(serverSettings);
@@ -87,6 +85,7 @@ describe('SettingsScreen', () => {
 
   afterEach(() => {
     queryClient.clear();
+    jest.useRealTimers();
     jest.restoreAllMocks();
   });
 

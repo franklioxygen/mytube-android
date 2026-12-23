@@ -190,8 +190,11 @@ describe('CSRF token handling', () => {
     });
     backend.restart();
     backend.loggedIn = true;
+    const sent = new Promise<void>(resolve => {
+      backend.onRequest = () => resolve();
+    });
     const slow = apiGet('/videos');
-    await new Promise<void>(resolve => setImmediate(() => resolve()));
+    await sent;
     backend.cookie = null; // the second read was sent before the first answered
     await apiGet('/collections');
     finishBody();

@@ -129,14 +129,20 @@ describe('writes to one target', () => {
   const originalBaseUrl = getRuntimeApiBaseUrl();
   let bodies: unknown[];
   let release: () => void;
+  let firstSent: Promise<void>;
 
   beforeEach(() => {
     bodies = [];
     const gate = new Promise<void>(resolve => {
       release = () => resolve();
     });
+    let markSent = () => {};
+    firstSent = new Promise<void>(resolve => {
+      markSent = resolve;
+    });
     api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
       bodies.push(config.data);
+      markSent();
       await gate;
       const data = { success: true, data: JSON.parse(config.data) };
       return { status: 200, statusText: '', data, headers: {}, config };
@@ -165,7 +171,7 @@ describe('writes to one target', () => {
   test('drops a queued write when the backend changes', async () => {
     const first = rate(3);
     const second = rate(5);
-    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    await firstSent;
     setRuntimeApiBaseUrl('http://other.test:5551/api');
     release();
     await expect(first).resolves.toEqual({ rating: 3 });

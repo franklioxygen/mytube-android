@@ -99,7 +99,9 @@ describe('inFlight guard', () => {
       await withInFlightKey('k', () => Promise.reject(new Error('no'))).catch(
         () => undefined
       );
-      await new Promise<void>(resolve => setTimeout(resolve, 20));
+      // Node reports unhandled rejections once the microtasks are done, which is
+      // before the next immediate.
+      await new Promise<void>(resolve => setImmediate(() => resolve()));
       expect(unhandled).not.toHaveBeenCalled();
     } finally {
       nodeProcess.off('unhandledRejection', unhandled);

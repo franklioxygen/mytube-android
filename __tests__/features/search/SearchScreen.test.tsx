@@ -24,8 +24,9 @@ const createClient = () =>
 let client: QueryClient;
 
 async function flush() {
-  // React Query notifies on a timer.
-  await act(() => new Promise<void>(resolve => setTimeout(resolve, 10)));
+  // React Query notifies on a timer. The timers are fake, so a slow machine cannot
+  // make this return too early.
+  await act(() => jest.advanceTimersByTimeAsync(10));
 }
 
 async function renderScreen() {
@@ -40,6 +41,7 @@ async function renderScreen() {
 
 describe('SearchScreen', () => {
   beforeEach(() => {
+    jest.useFakeTimers();
     client = createClient();
     mockGetVideos.mockRejectedValue({ message: 'offline' });
   });
@@ -47,6 +49,7 @@ describe('SearchScreen', () => {
   afterEach(() => {
     screen.unmount();
     client.clear();
+    jest.useRealTimers();
   });
 
   test('keeps the input when a search has no match after a failed refresh', async () => {

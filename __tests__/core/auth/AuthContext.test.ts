@@ -78,6 +78,8 @@ function triggerUnauthorized() {
 }
 
 beforeEach(() => {
+  // findBy and waitFor then count fake time, not the speed of the machine.
+  jest.useFakeTimers();
   jest.resetAllMocks();
   storedRole = null;
   queryClient = new QueryClient();
@@ -96,6 +98,7 @@ beforeEach(() => {
 
 afterEach(() => {
   queryClient.clear();
+  jest.useRealTimers();
 });
 
 describe('startup probe', () => {

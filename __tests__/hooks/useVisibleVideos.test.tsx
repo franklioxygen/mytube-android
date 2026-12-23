@@ -18,6 +18,10 @@ const mockGetVideos = jest.fn(() => Promise.resolve(videos));
 let mockRole: string | null;
 jest.mock('../../src/core/auth/AuthContext', () => ({ useAuth: () => ({ role: mockRole }) }));
 
+// waitFor then counts fake time, not the speed of the machine.
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => jest.useRealTimers());
+
 const ids = (list: { id: string }[] | undefined) => list?.map(v => v.id);
 
 test('only visitors have hidden videos left out', () => {

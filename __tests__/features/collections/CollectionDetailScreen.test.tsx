@@ -44,8 +44,9 @@ const createClient = () =>
 let client: QueryClient;
 
 async function flush() {
-  // React Query notifies on a timer.
-  await act(() => new Promise<void>(resolve => setTimeout(resolve, 10)));
+  // React Query notifies on a timer. The timers are fake, so a slow machine cannot
+  // make this return too early.
+  await act(() => jest.advanceTimersByTimeAsync(10));
 }
 
 const EMPTY = 'No videos in this collection.';
@@ -62,6 +63,7 @@ async function renderScreen() {
 
 describe('CollectionDetailScreen', () => {
   beforeEach(() => {
+    jest.useFakeTimers();
     jest.clearAllMocks();
     client = createClient();
     mockRepo.getCollections.mockResolvedValue([{ id: 'c1', name: 'Mix', videos: ['v1'] }]);
@@ -71,6 +73,7 @@ describe('CollectionDetailScreen', () => {
   afterEach(() => {
     screen.unmount();
     client.clear();
+    jest.useRealTimers();
     jest.restoreAllMocks();
   });
 

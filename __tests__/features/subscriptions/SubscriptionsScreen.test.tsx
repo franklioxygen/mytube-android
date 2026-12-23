@@ -26,8 +26,9 @@ const createClient = () =>
 let client: QueryClient;
 
 async function flush() {
-  // React Query notifies on a timer.
-  await act(() => new Promise<void>(resolve => setTimeout(resolve, 10)));
+  // React Query notifies on a timer. The timers are fake, so a slow machine cannot
+  // make this return too early.
+  await act(() => jest.advanceTimersByTimeAsync(10));
 }
 
 async function renderScreen() {
@@ -41,12 +42,14 @@ async function renderScreen() {
 
 describe('SubscriptionsScreen', () => {
   beforeEach(() => {
+    jest.useFakeTimers();
     client = createClient();
   });
 
   afterEach(() => {
     screen.unmount();
     client.clear();
+    jest.useRealTimers();
   });
 
   test('renders the fields the backend sends', async () => {

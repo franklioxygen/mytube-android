@@ -1,7 +1,7 @@
 import React from 'react';
 import { BackHandler } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import '../../../src/app/i18n';
 import { HomeScreen } from '../../../src/features/home/screens/HomeScreen';
 import { SidebarProvider } from '../../../src/features/home/context/SidebarContext';
@@ -44,6 +44,8 @@ function renderHome() {
 
 describe('HomeScreen', () => {
   beforeEach(() => {
+    // findBy and waitFor then count fake time, not the speed of the machine.
+    jest.useFakeTimers();
     jest.clearAllMocks();
     mockRole = 'admin';
     client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
@@ -63,6 +65,7 @@ describe('HomeScreen', () => {
   afterEach(() => {
     screen.unmount();
     client.clear();
+    jest.useRealTimers();
     jest.restoreAllMocks();
   });
 
@@ -83,6 +86,29 @@ describe('HomeScreen', () => {
     expect(
       screen.getByText(`3 hours ago ${(1200).toLocaleString()} views`)
     ).toBeTruthy();
+  });
+
+  test('sorts by video date, which downloaders write as YYYYMMDD', async () => {
+    mockGetVideos.mockResolvedValue([
+      { ...video, id: 'v1', title: 'Clip middle', date: '20240131' },
+      { ...video, id: 'v2', title: 'Clip oldest', date: '20231105' },
+      { ...video, id: 'v3', title: 'Clip newest', date: '2024-02-01' },
+      { ...video, id: 'v4', title: 'Clip undated' },
+    ]);
+    renderHome();
+    await screen.findByText('Clip middle');
+    const sortBy = (label: string) => {
+      fireEvent.press(screen.getByLabelText('Sort'));
+      fireEvent.press(screen.getByText(label));
+      return screen.getAllByText(/^Clip /).map(title => title.props.children);
+    };
+
+    expect(sortBy('Video Create Date (Newest)')).toEqual([
+      'Clip newest', 'Clip middle', 'Clip oldest', 'Clip undated',
+    ]);
+    expect(sortBy('Video Create Date (Oldest)')).toEqual([
+      'Clip undated', 'Clip oldest', 'Clip middle', 'Clip newest',
+    ]);
   });
 
   test('a failed history request is an error that can be retried', async () => {
@@ -123,7 +149,10 @@ describe('HomeScreen', () => {
     });
     expect(handled).toBe(true);
     expect(backHandlers).toHaveLength(0);
-    await waitFor(() => expect(screen.queryByLabelText('Close sidebar')).toBeNull());
+    // Mounted until the closing animation ends.
+    expect(screen.getByLabelText('Close sidebar')).toBeTruthy();
+    await act(() => jest.advanceTimersByTimeAsync(500));
+    expect(screen.queryByLabelText('Close sidebar')).toBeNull();
   });
 
   test('the sidebar offers tag and author filters only on the videos tab', async () => {

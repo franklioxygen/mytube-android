@@ -1,11 +1,16 @@
 module.exports = {
   preset: 'react-native',
+  setupFiles: ['<rootDir>/jest.setup.js'],
   testPathIgnorePatterns: [
     '/node_modules/',
     '/.claude/',
     '/android/',
     '/ios/',
   ],
+  // Only stops a test that hangs; no test waits this long. The first render of a suite
+  // also compiles the React Native modules it loads, which takes longer than the default
+  // 5 s on a busy machine without a Jest cache, as in CI.
+  testTimeout: 60000,
   // Every source file counts, including those no test imports. Left out: files
   // with only types or re-exports, and data.
   collectCoverageFrom: [

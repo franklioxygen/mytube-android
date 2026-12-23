@@ -22,12 +22,15 @@ function renderScreen() {
 
 describe('InstructionScreen', () => {
   beforeEach(() => {
+    // findBy and waitFor then count fake time, not the speed of the machine.
+    jest.useFakeTimers();
     client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   });
 
   afterEach(() => {
     screen.unmount();
     client.clear();
+    jest.useRealTimers();
   });
 
   test('shows the server version', async () => {

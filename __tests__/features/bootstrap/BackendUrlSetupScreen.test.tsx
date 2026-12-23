@@ -24,6 +24,8 @@ describe('BackendUrlSetupScreen in release builds', () => {
   const alertSpy = jest.spyOn(Alert, 'alert');
 
   beforeEach(() => {
+    // findBy and waitFor then count fake time, not the speed of the machine.
+    jest.useFakeTimers();
     globals.__DEV__ = false;
     onSave.mockClear();
     fetchSpy.mockReset();
@@ -114,7 +116,6 @@ describe('BackendUrlSetupScreen in release builds', () => {
   });
 
   test('reports a timeout as a timeout', async () => {
-    jest.useFakeTimers();
     fetchSpy.mockImplementationOnce(
       (_url, init) =>
         new Promise((_resolve, reject) => {
