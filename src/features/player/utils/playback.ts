@@ -1,4 +1,4 @@
-import { parseDurationToSeconds } from '../../../core/utils/duration';
+import { formatSecondsToDuration, parseDurationToSeconds } from '../../../core/utils/duration';
 import type { Video } from '../../../types';
 
 /** Player state handed to the next video when switching from Up Next. */
@@ -59,17 +59,5 @@ export function formatDate(date: string | undefined): string | null {
 }
 
 export function formatSeconds(secs: number): string {
-  if (!Number.isFinite(secs) || secs < 0) return '0:00';
-  const h = Math.floor(secs / 3600);
-  const m = Math.floor((secs % 3600) / 60);
-  const s = Math.floor(secs % 60);
-  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  return `${m}:${String(s).padStart(2, '0')}`;
-}
-
-/** Format duration string: if it's a plain number of seconds, convert to mm:ss or h:mm:ss. */
-export function formatDuration(duration: string): string {
-  const secs = Number(duration);
-  if (!Number.isFinite(secs) || duration.includes(':')) return duration;
-  return formatSeconds(secs);
+  return formatSecondsToDuration(Number.isFinite(secs) ? secs : 0);
 }

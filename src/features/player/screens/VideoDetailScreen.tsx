@@ -42,10 +42,10 @@ import {
 import {
   SettingsRepository,
   settingsQueryKeys,
-  VideoRepository,
   videoQueryKeys,
 } from '../../../core/repositories';
 import { getAuthorAvatarUrl, toAbsoluteUrl } from '../../../core/utils/mediaUrl';
+import { useVisibleVideos } from '../../../hooks/useVisibleVideos';
 import { useAuth } from '../../../core/auth/AuthContext';
 import { canMutate } from '../../../core/utils/roleGate';
 import { CollectionRepository, collectionQueryKeys } from '../../../core/repositories';
@@ -227,14 +227,10 @@ function VideoDetail({
     [settings]
   );
 
-  const { data: allVideos = [] } = useQuery({
-    queryKey: videoQueryKeys.all,
-    queryFn: () => VideoRepository.getVideos(),
-    select: list => (Array.isArray(list) ? list : []),
-  });
+  const { data: videos = [] } = useVisibleVideos();
   const upNextVideos = useMemo(
-    () => getUpNextVideos(allVideos, videoId),
-    [allVideos, videoId]
+    () => getUpNextVideos(videos, videoId),
+    [videos, videoId]
   );
 
   const addToCollectionMutation = useMutation({

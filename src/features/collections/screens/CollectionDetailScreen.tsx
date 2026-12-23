@@ -9,7 +9,6 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
-  Image,
   ActivityIndicator,
   Alert,
   useWindowDimensions,
@@ -18,9 +17,9 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { CollectionRepository, collectionQueryKeys } from '../../../core/repositories';
-import { VideoRepository, videoQueryKeys } from '../../../core/repositories';
-import { getThumbnailUrl } from '../../../core/utils/mediaUrl';
+import { VideoCard } from '../../../app/components/VideoCard';
 import { getVideoCardColumns } from '../../../core/utils/layout';
+import { useVisibleVideos } from '../../../hooks/useVisibleVideos';
 import { useAuth } from '../../../core/auth/AuthContext';
 import { canMutate } from '../../../core/utils/roleGate';
 import { useSnackbar } from '../../../app/providers';
@@ -28,12 +27,6 @@ import type { MainStackParamList } from '../../../app/navigation/RootNavigator';
 import type { Video } from '../../../types';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'CollectionDetail'>;
-
-/** Visitor cannot see videos with visibility=0 (hidden). */
-function filterVisibleForRole(videos: Video[], role: 'admin' | 'visitor' | null): Video[] {
-  if (role !== 'visitor') return videos;
-  return videos.filter(v => v.visibility !== 0);
-}
 
 export function CollectionDetailScreen({ route }: Props) {
   const navigation = useNavigation<Props['navigation']>();
@@ -77,11 +70,7 @@ export function CollectionDetailScreen({ route }: Props) {
     isRefetching: videosRefreshing,
     error: videosError,
     refetch: refetchVideos,
-  } = useQuery({
-    queryKey: videoQueryKeys.all,
-    queryFn: () => VideoRepository.getVideos(),
-    select: list => (Array.isArray(list) ? list : []),
-  });
+  } = useVisibleVideos();
 
   const collection = useMemo(
     () => collections.find(c => c.id === collectionId) ?? null,
@@ -91,15 +80,13 @@ export function CollectionDetailScreen({ route }: Props) {
   const displayVideos = useMemo(() => {
     if (!collection?.videos?.length) return [];
     const videoMap = new Map(videos.map(v => [v.id, v]));
-    const visible = filterVisibleForRole(videos, role);
-    const visibleIds = new Set(visible.map(v => v.id));
     const ordered: Video[] = [];
     for (const id of collection.videos) {
       const v = videoMap.get(id);
-      if (v != null && visibleIds.has(id)) ordered.push(v);
+      if (v != null) ordered.push(v);
     }
     return ordered;
-  }, [collection, videos, role]);
+  }, [collection, videos]);
 
   const refreshing = collectionsRefreshing || videosRefreshing;
   const refetch = useCallback(() => {
@@ -145,53 +132,27 @@ export function CollectionDetailScreen({ route }: Props) {
   );
 
   const renderItem = useCallback(
-    ({ item }: { item: Video }) => {
-      const thumb = getThumbnailUrl(item);
-      return (
-        <View style={[styles.cardWrap, isGrid && styles.cardWrapGrid]}>
-          <View style={styles.card}>
+    ({ item }: { item: Video }) => (
+      <VideoCard
+        video={item}
+        onPress={onVideoPress}
+        isGrid={isGrid}
+        action={
+          canEdit ? (
             <TouchableOpacity
-              style={styles.cardTouchable}
-              onPress={() => onVideoPress(item.id)}
-              activeOpacity={0.7}
+              style={styles.removeBtn}
+              onPress={() => confirmRemove(item)}
+              disabled={removingVideoId != null}
+              accessibilityLabel="Remove from collection"
             >
-              {thumb ? (
-                <Image source={{ uri: thumb }} style={styles.thumb} />
-              ) : (
-                <View style={[styles.thumb, styles.thumbPlaceholder]}>
-                  <Text style={styles.thumbPlaceholderText}>No thumb</Text>
-                </View>
-              )}
-              <View style={styles.info}>
-                <Text style={styles.cardTitle} numberOfLines={2}>
-                  {item.title}
-                </Text>
-                {item.author != null && (
-                  <Text style={styles.author} numberOfLines={1}>
-                    {item.author}
-                  </Text>
-                )}
-                {item.duration != null && (
-                  <Text style={styles.meta}>{item.duration}</Text>
-                )}
-              </View>
+              <Text style={styles.removeBtnText}>
+                {removingVideoId === item.id ? '…' : 'Remove'}
+              </Text>
             </TouchableOpacity>
-            {canEdit && (
-              <TouchableOpacity
-                style={styles.removeBtn}
-                onPress={() => confirmRemove(item)}
-                disabled={removingVideoId != null}
-                accessibilityLabel="Remove from collection"
-              >
-                <Text style={styles.removeBtnText}>
-                  {removingVideoId === item.id ? '…' : 'Remove'}
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
-      );
-    },
+          ) : null
+        }
+      />
+    ),
     [onVideoPress, canEdit, confirmRemove, removingVideoId, isGrid]
   );
 
@@ -350,25 +311,6 @@ const styles = StyleSheet.create({
   columnWrapper: {
     justifyContent: 'space-between',
   },
-  cardWrap: {
-    marginBottom: 12,
-  },
-  cardWrapGrid: {
-    flex: 1,
-    marginHorizontal: 6,
-  },
-  card: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#2a2a2a',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  cardTouchable: {
-    flex: 1,
-    flexDirection: 'row',
-  },
   removeBtn: {
     paddingVertical: 8,
     paddingHorizontal: 12,
@@ -379,38 +321,5 @@ const styles = StyleSheet.create({
   removeBtnText: {
     color: '#fff',
     fontSize: 13,
-  },
-  thumb: {
-    width: 120,
-    height: 68,
-    backgroundColor: '#333',
-  },
-  thumbPlaceholder: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  thumbPlaceholderText: {
-    color: '#666',
-    fontSize: 12,
-  },
-  info: {
-    flex: 1,
-    padding: 12,
-    justifyContent: 'center',
-  },
-  cardTitle: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  author: {
-    color: '#aaa',
-    fontSize: 14,
-    marginBottom: 2,
-  },
-  meta: {
-    color: '#888',
-    fontSize: 12,
   },
 });

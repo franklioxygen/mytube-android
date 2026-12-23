@@ -7,6 +7,7 @@ import { SidebarProvider } from '../../../src/features/home/context/SidebarConte
 
 const mockGetVideos = jest.fn();
 const mockGetCollections = jest.fn();
+let mockRole = 'admin';
 
 jest.mock('../../../src/core/repositories', () => ({
   VideoRepository: { getVideos: () => mockGetVideos() },
@@ -15,7 +16,7 @@ jest.mock('../../../src/core/repositories', () => ({
   collectionQueryKeys: { all: ['collections'] },
 }));
 jest.mock('../../../src/core/auth/AuthContext', () => ({
-  useAuth: () => ({ role: 'admin' }),
+  useAuth: () => ({ role: mockRole }),
 }));
 jest.mock('../../../src/core/utils/mediaUrl', () => ({ getThumbnailUrl: () => null }));
 jest.mock('react-native-vector-icons/MaterialIcons', () => 'MaterialIcons');
@@ -45,6 +46,7 @@ function renderHome() {
 describe('HomeScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockRole = 'admin';
     client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
     mockGetVideos.mockResolvedValue([video]);
     mockGetCollections.mockResolvedValue([]);
@@ -123,6 +125,54 @@ describe('HomeScreen', () => {
     expect(screen.getByLabelText('Collections')).toBeTruthy();
     expect(screen.queryByText('music')).toBeNull();
     expect(screen.queryByLabelText('Authors')).toBeNull();
+  });
+
+  test('the sidebar and the lists leave hidden videos out for a visitor', async () => {
+    const hidden = {
+      id: 'v2', title: 'Secret video', author: 'Bob', tags: ['private'], visibility: 0,
+    };
+    mockGetVideos.mockResolvedValue([video, hidden]);
+    mockGetCollections.mockResolvedValue([{ id: 'c1', name: 'Mix', videos: ['v1', 'v2'] }]);
+    mockRole = 'visitor';
+    renderHome();
+    await screen.findByText('First video');
+    expect(screen.queryByText('Secret video')).toBeNull();
+
+    fireEvent.press(screen.getByLabelText('Toggle sidebar'));
+    expect(await screen.findByText('Mix')).toBeTruthy();
+    expect(screen.getByText('1')).toBeTruthy();
+    expect(screen.getByText('music')).toBeTruthy();
+    expect(screen.queryByText('private')).toBeNull();
+    expect(screen.getByLabelText('Ann')).toBeTruthy();
+    expect(screen.queryByLabelText('Bob')).toBeNull();
+
+    fireEvent.press(screen.getByLabelText('tabCollections'));
+    expect(await screen.findByText('1 videos')).toBeTruthy();
+  });
+
+  test('sidebar sections tell loading, failed and empty apart', async () => {
+    mockGetVideos.mockReturnValue(new Promise(() => {}));
+    mockGetCollections.mockRejectedValueOnce(new Error('Server down'));
+    renderHome();
+    fireEvent.press(screen.getByLabelText('Toggle sidebar'));
+    expect(screen.getAllByText('Loading…')).toHaveLength(3);
+    expect(screen.queryByText(/^No /)).toBeNull();
+
+    fireEvent.press(await screen.findByText('Failed to load. Tap to retry.'));
+    expect(await screen.findByText('No collections')).toBeTruthy();
+    expect(screen.getAllByText('Loading…')).toHaveLength(2);
+  });
+
+  test('sorting is not offered for collections', async () => {
+    renderHome();
+    await screen.findByText('First video');
+    const isDisabled = () =>
+      screen.getByLabelText('Sort').props.accessibilityState.disabled;
+    expect(isDisabled()).toBe(false);
+    fireEvent.press(screen.getByLabelText('tabCollections'));
+    expect(isDisabled()).toBe(true);
+    fireEvent.press(screen.getByLabelText('Sort'));
+    expect(screen.queryByLabelText('Close sort menu')).toBeNull();
   });
 
   test('tabs expose their name and selection to screen readers', async () => {

@@ -13,33 +13,44 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { MainStackParamList } from '../navigation/RootNavigator';
+
+type MainNavigation = NativeStackNavigationProp<MainStackParamList>;
 
 interface MobileMenuProps {
   visible: boolean;
   onClose: () => void;
 }
 
-const MENU_ITEMS: { label: string; screen: string; params?: object }[] = [
-  { label: 'Downloads', screen: 'Downloads' },
-  { label: 'Subscriptions', screen: 'Subscriptions' },
-  { label: 'Settings', screen: 'Settings' },
-  { label: 'Collections', screen: 'Collections' },
-  { label: 'Authors', screen: 'Author' },
-  { label: 'Instruction', screen: 'Instruction' },
+function openAuthorList(navigation: MainNavigation) {
+  const { routes, index } = navigation.getState();
+  const { name, params } = routes[index];
+  const authorName = params != null && 'authorName' in params ? params.authorName : undefined;
+  if (name === 'Author' && !authorName) return; // already there
+  // navigate() would reuse an open author page, so Back would skip it.
+  navigation.push('Author');
+}
+
+const MENU_ITEMS: { label: string; open: (navigation: MainNavigation) => void }[] = [
+  { label: 'Downloads', open: navigation => navigation.navigate('Downloads') },
+  { label: 'Subscriptions', open: navigation => navigation.navigate('Subscriptions') },
+  { label: 'Settings', open: navigation => navigation.navigate('Settings') },
+  { label: 'Collections', open: navigation => navigation.navigate('Collections') },
+  { label: 'Authors', open: openAuthorList },
+  { label: 'Instruction', open: navigation => navigation.navigate('Instruction') },
 ];
 
 export function MobileMenu({ visible, onClose }: MobileMenuProps) {
-  const navigation = useNavigation();
+  const navigation = useNavigation<MainNavigation>();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
   const menuWidth = isTablet ? Math.min(Math.max(width * 0.38, 320), 420) : undefined;
 
   const handlePress = useCallback(
-    (screen: string, params?: object) => {
+    (open: (nav: MainNavigation) => void) => {
       onClose();
-      if (!screen) return;
-      const nav = navigation as { navigate: (s: string, p?: object) => void };
-      nav.navigate(screen, params);
+      open(navigation);
     },
     [navigation, onClose]
   );
@@ -65,16 +76,13 @@ export function MobileMenu({ visible, onClose }: MobileMenuProps) {
               <Text style={styles.closeText}>✕</Text>
             </TouchableOpacity>
           </View>
-          {MENU_ITEMS.map((item, index) => (
+          {MENU_ITEMS.map(item => (
             <TouchableOpacity
-              key={index}
+              key={item.label}
               style={styles.item}
-              onPress={() => handlePress(item.screen, item.params)}
-              disabled={!item.screen}
+              onPress={() => handlePress(item.open)}
             >
-              <Text style={[styles.itemText, !item.screen && styles.itemTextDisabled]}>
-                {item.label}
-              </Text>
+              <Text style={styles.itemText}>{item.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -127,8 +135,5 @@ const styles = StyleSheet.create({
   itemText: {
     color: '#fff',
     fontSize: 16,
-  },
-  itemTextDisabled: {
-    color: '#666',
   },
 });

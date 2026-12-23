@@ -9,29 +9,20 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
-  Image,
   ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useQuery } from '@tanstack/react-query';
 import type { MainStackParamList } from '../../../app/navigation/RootNavigator';
-import { VideoRepository, videoQueryKeys } from '../../../core/repositories';
-import { getThumbnailUrl } from '../../../core/utils/mediaUrl';
+import { VideoCard } from '../../../app/components/VideoCard';
 import { getVideoCardColumns } from '../../../core/utils/layout';
-import { useAuth } from '../../../core/auth/AuthContext';
+import { useVisibleVideos } from '../../../hooks/useVisibleVideos';
 import type { Video } from '../../../types';
 
 interface AuthorScreenProps {
   authorName?: string;
   onVideoPress: (videoId: string) => void;
-}
-
-/** Visitor cannot see videos with visibility=0 (hidden). */
-function filterVisibleForRole(videos: Video[], role: 'admin' | 'visitor' | null): Video[] {
-  if (role !== 'visitor') return videos;
-  return videos.filter(v => v.visibility !== 0);
 }
 
 function getUniqueAuthors(videos: Video[]): string[] {
@@ -43,7 +34,6 @@ function getUniqueAuthors(videos: Video[]): string[] {
 }
 
 export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
-  const { role } = useAuth();
   const { width, height } = useWindowDimensions();
   const numColumns = getVideoCardColumns(width, height);
   const isGrid = numColumns > 1;
@@ -56,22 +46,13 @@ export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
     isLoadingError,
     error,
     refetch,
-  } = useQuery({
-    queryKey: videoQueryKeys.all,
-    queryFn: () => VideoRepository.getVideos(),
-    select: list => (Array.isArray(list) ? list : []),
-  });
+  } = useVisibleVideos();
 
-  const displayVideos = useMemo(
-    () => filterVisibleForRole(videos, role),
-    [videos, role]
-  );
-
-  const authors = useMemo(() => getUniqueAuthors(displayVideos), [displayVideos]);
+  const authors = useMemo(() => getUniqueAuthors(videos), [videos]);
 
   const videosByAuthor = useMemo(
-    () => (authorName ? displayVideos.filter(v => v.author === authorName) : []),
-    [displayVideos, authorName]
+    () => (authorName ? videos.filter(v => v.author === authorName) : []),
+    [videos, authorName]
   );
 
   const isAuthorListMode = authorName == null || authorName === '';
@@ -103,34 +84,9 @@ export function AuthorScreen({ authorName, onVideoPress }: AuthorScreenProps) {
   );
 
   const renderVideoItem = useCallback(
-    ({ item }: { item: Video }) => {
-      const thumb = getThumbnailUrl(item);
-      return (
-        <View style={[styles.cardWrap, isGrid && styles.cardWrapGrid]}>
-          <TouchableOpacity
-            style={styles.card}
-            onPress={() => onVideoPress(item.id)}
-            activeOpacity={0.7}
-          >
-            {thumb ? (
-              <Image source={{ uri: thumb }} style={styles.thumb} />
-            ) : (
-              <View style={[styles.thumb, styles.thumbPlaceholder]}>
-                <Text style={styles.thumbPlaceholderText}>No thumb</Text>
-              </View>
-            )}
-            <View style={styles.info}>
-              <Text style={styles.title} numberOfLines={2}>
-                {item.title}
-              </Text>
-              {item.duration != null && (
-                <Text style={styles.meta}>{item.duration}</Text>
-              )}
-            </View>
-          </TouchableOpacity>
-        </View>
-      );
-    },
+    ({ item }: { item: Video }) => (
+      <VideoCard video={item} onPress={onVideoPress} isGrid={isGrid} showAuthor={false} />
+    ),
     [onVideoPress, isGrid]
   );
 
@@ -277,47 +233,5 @@ const styles = StyleSheet.create({
   chevron: {
     color: '#888',
     fontSize: 20,
-  },
-  card: {
-    flex: 1,
-    flexDirection: 'row',
-    backgroundColor: '#2a2a2a',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  cardWrap: {
-    marginBottom: 12,
-  },
-  cardWrapGrid: {
-    flex: 1,
-    marginHorizontal: 6,
-  },
-  thumb: {
-    width: 120,
-    height: 68,
-    backgroundColor: '#333',
-  },
-  thumbPlaceholder: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  thumbPlaceholderText: {
-    color: '#666',
-    fontSize: 12,
-  },
-  info: {
-    flex: 1,
-    padding: 12,
-    justifyContent: 'center',
-  },
-  title: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  meta: {
-    color: '#888',
-    fontSize: 12,
   },
 });

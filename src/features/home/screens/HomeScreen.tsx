@@ -1,5 +1,5 @@
 /**
- * Home/feed: list videos via VideoRepository and React Query.
+ * Home/feed: video list, collections and watch history.
  */
 
 import React, { useCallback, useMemo, useState } from 'react';
@@ -20,14 +20,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import {
-  VideoRepository,
-  videoQueryKeys,
   CollectionRepository,
   collectionQueryKeys,
 } from '../../../core/repositories';
 import { getThumbnailUrl } from '../../../core/utils/mediaUrl';
 import { getVideoCardColumns } from '../../../core/utils/layout';
-import { useAuth } from '../../../core/auth/AuthContext';
+import { formatDuration } from '../../../core/utils/formatDuration';
+import { useCollectionVideoCount } from '../../../hooks/useCollectionVideoCount';
+import { useVisibleVideos } from '../../../hooks/useVisibleVideos';
 import { useSidebar } from '../context/SidebarContext';
 import { HomeSidebar } from '../components/HomeSidebar';
 import {
@@ -132,24 +132,6 @@ function applySort(videos: Video[], option: SortOption, randomRank: RandomRank):
     case 'random':
       return shuffleByRank(arr, randomRank);
   }
-}
-
-/** Format duration string: if it's a plain number of seconds, convert to mm:ss or h:mm:ss. */
-function formatDuration(duration: string): string {
-  const secs = Number(duration);
-  if (!Number.isFinite(secs) || duration.includes(':')) return duration;
-  const h = Math.floor(secs / 3600);
-  const m = Math.floor((secs % 3600) / 60);
-  const s = Math.floor(secs % 60);
-  const mm = String(m).padStart(h > 0 ? 2 : 1, '0');
-  const ss = String(s).padStart(2, '0');
-  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
-}
-
-/** Visitor cannot see videos with visibility=0 (hidden). */
-function filterVisibleForRole(videos: Video[], role: 'admin' | 'visitor' | null): Video[] {
-  if (role !== 'visitor') return videos;
-  return videos.filter(v => v.visibility !== 0);
 }
 
 // ─── Load error ───────────────────────────────────────────────────────────────
@@ -280,6 +262,7 @@ const dropStyles = StyleSheet.create({
 // ─── Collections tab content ──────────────────────────────────────────────────
 
 function CollectionsTab() {
+  const getVideoCount = useCollectionVideoCount();
   const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const {
     data: collections = [],
@@ -303,12 +286,12 @@ function CollectionsTab() {
         <Text style={colStyles.folderIcon}>📁</Text>
         <View style={colStyles.cardInfo}>
           <Text style={colStyles.cardName} numberOfLines={1}>{item.name ?? item.title}</Text>
-          <Text style={colStyles.cardMeta}>{item.videos?.length ?? 0} videos</Text>
+          <Text style={colStyles.cardMeta}>{getVideoCount(item)} videos</Text>
         </View>
         <Text style={colStyles.chevron}>›</Text>
       </TouchableOpacity>
     ),
-    [navigation]
+    [navigation, getVideoCount]
   );
 
   if (isLoading && collections.length === 0) {
@@ -363,7 +346,6 @@ function HistoryTab({
   sortOption: SortOption;
   randomRank: RandomRank;
 }) {
-  const { role } = useAuth();
   const { width, height } = useWindowDimensions();
   const numColumns = getVideoCardColumns(width, height);
   const isGrid = numColumns > 1;
@@ -377,14 +359,10 @@ function HistoryTab({
     isRefetching,
     error,
     refetch,
-  } = useQuery({
-    queryKey: videoQueryKeys.all,
-    queryFn: () => VideoRepository.getVideos(),
-    select: list => (Array.isArray(list) ? list : []),
-  });
+  } = useVisibleVideos();
 
   const history = useMemo(() => {
-    const watched = filterVisibleForRole(videos, role).filter(v => v.lastPlayedAt != null);
+    const watched = videos.filter(v => v.lastPlayedAt != null);
     // Default history order is most-recently-played; otherwise apply sort
     if (sortOption === 'date_added_newest' || sortOption === 'date_added_oldest') {
       return watched.sort((a, b) =>
@@ -394,7 +372,7 @@ function HistoryTab({
       );
     }
     return applySort(watched, sortOption, randomRank);
-  }, [videos, role, sortOption, randomRank]);
+  }, [videos, sortOption, randomRank]);
 
   const renderItem = useCallback(
     ({ item }: { item: Video }) => {
@@ -468,7 +446,6 @@ const FILTER_CLEAR_HIT_SLOP = { top: 8, bottom: 8, left: 14, right: 14 };
 // ─── Main HomeScreen ──────────────────────────────────────────────────────────
 
 export function HomeScreen({ onVideoPress }: HomeScreenProps) {
-  const { role } = useAuth();
   const { t } = useTranslation();
   const { width, height } = useWindowDimensions();
   const numColumns = getVideoCardColumns(width, height);
@@ -489,27 +466,25 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
     isRefetching: refreshing,
     error,
     refetch,
-  } = useQuery({
-    queryKey: videoQueryKeys.all,
-    queryFn: () => VideoRepository.getVideos(),
-    select: list => (Array.isArray(list) ? list : []),
-  });
+  } = useVisibleVideos();
 
   const displayVideos = useMemo(() => {
-    const visible = filterVisibleForRole(videos, role);
     const filtered = filter == null
-      ? visible
+      ? videos
       : filter.type === 'tag'
-      ? visible.filter(v => v.tags?.includes(filter.value))
-      : visible.filter(v => v.author === filter.value);
+      ? videos.filter(v => v.tags?.includes(filter.value))
+      : videos.filter(v => v.author === filter.value);
     return applySort(filtered, sortOption, randomRank);
-  }, [videos, role, filter, sortOption, randomRank]);
+  }, [videos, filter, sortOption, randomRank]);
 
   const handleSortSelect = useCallback((option: SortOption) => {
     // Picking the shuffle, again or for the first time, is what asks for a new order.
     if (option === 'random') setRandomRank(() => createRandomRank());
     setSortOption(option);
   }, []);
+
+  // Collections have no sort orders.
+  const canSort = activeTab !== 'collections';
 
   const tabLabels: Record<ActiveTab, string> = {
     videos: t('tabAllVideos'),
@@ -627,11 +602,17 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
         })}
 
         <TouchableOpacity
-          style={[styles.sortButton, sortDropdownVisible && styles.sortButtonActive]}
+          style={[
+            styles.sortButton,
+            sortDropdownVisible && styles.sortButtonActive,
+            !canSort && styles.sortButtonDisabled,
+          ]}
           onPress={() => setSortDropdownVisible(true)}
+          disabled={!canSort}
           hitSlop={SORT_HIT_SLOP}
           accessibilityRole="button"
           accessibilityLabel="Sort"
+          accessibilityState={{ disabled: !canSort }}
         >
           <MaterialIcons
             name="sort"
@@ -855,6 +836,9 @@ const styles = StyleSheet.create({
   sortButtonActive: {
     borderColor: '#0a7ea4',
     backgroundColor: '#1e3a4a',
+  },
+  sortButtonDisabled: {
+    opacity: 0.4,
   },
   // ── Filter banner ──
   filterBanner: {

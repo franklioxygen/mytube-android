@@ -2,7 +2,7 @@
  * Search screen: client-side search over /api/videos.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -10,25 +10,17 @@ import {
   TextInput,
   FlatList,
   TouchableOpacity,
-  Image,
   ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { MainStackParamList } from '../../../app/navigation/RootNavigator';
-import { VideoRepository, videoQueryKeys } from '../../../core/repositories';
-import { getThumbnailUrl } from '../../../core/utils/mediaUrl';
+import { VideoCard } from '../../../app/components/VideoCard';
 import { getVideoCardColumns } from '../../../core/utils/layout';
-import { useAuth } from '../../../core/auth/AuthContext';
+import { useVisibleVideos } from '../../../hooks/useVisibleVideos';
 import type { Video } from '../../../types';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'Search'>;
-
-function filterVisibleForRole(videos: Video[], role: 'admin' | 'visitor' | null): Video[] {
-  if (role !== 'visitor') return videos;
-  return videos.filter(v => v.visibility !== 0);
-}
 
 function toSearchText(video: Video): string {
   const tags = Array.isArray(video.tags) ? video.tags.join(' ') : '';
@@ -39,7 +31,6 @@ function toSearchText(video: Video): string {
 }
 
 export function SearchScreen({ route, navigation }: Props) {
-  const { role } = useAuth();
   const { width, height } = useWindowDimensions();
   const numColumns = getVideoCardColumns(width, height);
   const isGrid = numColumns > 1;
@@ -57,21 +48,18 @@ export function SearchScreen({ route, navigation }: Props) {
     isLoadingError,
     error,
     refetch,
-  } = useQuery({
-    queryKey: videoQueryKeys.all,
-    queryFn: () => VideoRepository.getVideos(),
-    select: list => (Array.isArray(list) ? list : []),
-  });
+  } = useVisibleVideos();
 
-  const visibleVideos = useMemo(
-    () => filterVisibleForRole(videos, role),
-    [videos, role]
-  );
   const normalizedQuery = searchText.trim().toLowerCase();
   const results = useMemo(() => {
-    if (!normalizedQuery) return visibleVideos;
-    return visibleVideos.filter(video => toSearchText(video).includes(normalizedQuery));
-  }, [visibleVideos, normalizedQuery]);
+    if (!normalizedQuery) return videos;
+    return videos.filter(video => toSearchText(video).includes(normalizedQuery));
+  }, [videos, normalizedQuery]);
+
+  const onVideoPress = useCallback(
+    (videoId: string) => navigation.navigate('VideoDetail', { videoId }),
+    [navigation]
+  );
 
   const errorMessage =
     error != null
@@ -137,39 +125,9 @@ export function SearchScreen({ route, navigation }: Props) {
         onRefresh={() => refetch()}
         contentContainerStyle={styles.list}
         columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}
-        renderItem={({ item }) => {
-          const thumb = getThumbnailUrl(item);
-          return (
-            <View style={[styles.cardWrap, isGrid && styles.cardWrapGrid]}>
-              <TouchableOpacity
-                style={styles.card}
-                onPress={() => navigation.navigate('VideoDetail', { videoId: item.id })}
-                activeOpacity={0.7}
-              >
-                {thumb ? (
-                  <Image source={{ uri: thumb }} style={styles.thumb} />
-                ) : (
-                  <View style={[styles.thumb, styles.thumbPlaceholder]}>
-                    <Text style={styles.thumbPlaceholderText}>No thumb</Text>
-                  </View>
-                )}
-                <View style={styles.info}>
-                  <Text style={styles.title} numberOfLines={2}>
-                    {item.title}
-                  </Text>
-                  {item.author != null && (
-                    <Text style={styles.meta} numberOfLines={1}>
-                      {item.author}
-                    </Text>
-                  )}
-                  {item.duration != null && (
-                    <Text style={styles.meta}>{item.duration}</Text>
-                  )}
-                </View>
-              </TouchableOpacity>
-            </View>
-          );
-        }}
+        renderItem={({ item }) => (
+          <VideoCard video={item} onPress={onVideoPress} isGrid={isGrid} />
+        )}
       />
     </View>
   );
@@ -206,53 +164,11 @@ const styles = StyleSheet.create({
   columnWrapper: {
     justifyContent: 'space-between',
   },
-  cardWrap: {
-    marginBottom: 12,
-  },
-  cardWrapGrid: {
-    flex: 1,
-    marginHorizontal: 6,
-  },
   centered: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
-  },
-  card: {
-    flex: 1,
-    flexDirection: 'row',
-    backgroundColor: '#2a2a2a',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  thumb: {
-    width: 120,
-    height: 68,
-    backgroundColor: '#333',
-  },
-  thumbPlaceholder: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  thumbPlaceholderText: {
-    color: '#666',
-    fontSize: 12,
-  },
-  info: {
-    flex: 1,
-    padding: 12,
-    justifyContent: 'center',
-  },
-  title: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  meta: {
-    color: '#888',
-    fontSize: 12,
-    marginTop: 2,
   },
   subtitle: {
     color: '#888',

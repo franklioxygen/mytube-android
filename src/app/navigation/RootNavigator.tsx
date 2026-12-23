@@ -6,6 +6,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useAuth } from '../../core/auth/AuthContext';
 import { LoginScreen } from '../../features/auth/screens/LoginScreen';
@@ -14,7 +15,6 @@ import { VideoDetailScreen } from '../../features/player/screens/VideoDetailScre
 import { CollectionsScreen } from '../../features/collections/screens/CollectionsScreen';
 import { CollectionDetailScreen } from '../../features/collections/screens/CollectionDetailScreen';
 import { SettingsScreen } from '../../features/settings/screens/SettingsScreen';
-import { ManageScreen } from '../../features/manage/screens/ManageScreen';
 import { AuthorScreen } from '../../features/author/screens/AuthorScreen';
 import { SearchScreen } from '../../features/search/screens/SearchScreen';
 import { InstructionScreen } from '../../features/instruction/screens/InstructionScreen';
@@ -29,13 +29,18 @@ export type MainStackParamList = {
   CollectionDetail: { collectionId: string };
   Collections: undefined;
   Settings: undefined;
-  Author: { authorName?: string };
-  Manage: undefined;
+  /** Without an author name: the list of authors. */
+  Author: { authorName?: string } | undefined;
   Downloads: undefined;
   Subscriptions: undefined;
   Search: { query?: string };
   Instruction: undefined;
 };
+
+type ScreenProps<Name extends keyof MainStackParamList> = NativeStackScreenProps<
+  MainStackParamList,
+  Name
+>;
 
 interface RootNavigatorProps {
   onRequestChangeBackendUrl?: () => void;
@@ -44,11 +49,7 @@ interface RootNavigatorProps {
 const Stack = createNativeStackNavigator<MainStackParamList>();
 const renderTopBar = () => <AppTopBar />;
 
-function HomeScreenWrapper({
-  navigation,
-}: {
-  navigation: { navigate: (name: string, params: { videoId: string }) => void };
-}) {
+function HomeScreenWrapper({ navigation }: ScreenProps<'Home'>) {
   return (
     <HomeScreen
       onVideoPress={videoId => navigation.navigate('VideoDetail', { videoId })}
@@ -56,17 +57,7 @@ function HomeScreenWrapper({
   );
 }
 
-function VideoDetailScreenWrapper({
-  route,
-  navigation,
-}: {
-  route: { params: MainStackParamList['VideoDetail'] };
-  navigation: {
-    goBack: () => void;
-    navigate: (s: string, p: object) => void;
-    replace: (s: 'VideoDetail', p: MainStackParamList['VideoDetail']) => void;
-  };
-}) {
+function VideoDetailScreenWrapper({ route, navigation }: ScreenProps<'VideoDetail'>) {
   return (
     <VideoDetailScreen
       videoId={route.params.videoId}
@@ -82,11 +73,7 @@ function VideoDetailScreenWrapper({
   );
 }
 
-function CollectionsScreenWrapper({
-  navigation,
-}: {
-  navigation: { navigate: (name: string, params: { collectionId: string }) => void };
-}) {
+function CollectionsScreenWrapper({ navigation }: ScreenProps<'Collections'>) {
   return (
     <CollectionsScreen
       onCollectionPress={id => navigation.navigate('CollectionDetail', { collectionId: id })}
@@ -94,30 +81,11 @@ function CollectionsScreenWrapper({
   );
 }
 
-function AuthorScreenWrapper({
-  route,
-  navigation,
-}: {
-  route: { params: { authorName?: string } };
-  navigation: { navigate: (s: string, p: object) => void };
-}) {
+function AuthorScreenWrapper({ route, navigation }: ScreenProps<'Author'>) {
   return (
     <AuthorScreen
       authorName={route.params?.authorName}
       onVideoPress={videoId => navigation.navigate('VideoDetail', { videoId })}
-    />
-  );
-}
-
-function ManageScreenWrapper({
-  navigation,
-}: {
-  navigation: { navigate: (s: string, p: object) => void };
-}) {
-  return (
-    <ManageScreen
-      onVideoPress={videoId => navigation.navigate('VideoDetail', { videoId })}
-      onCollectionPress={id => navigation.navigate('CollectionDetail', { collectionId: id })}
     />
   );
 }
@@ -180,11 +148,6 @@ function MainStack({ onRequestChangeBackendUrl }: { onRequestChangeBackendUrl?: 
         name="Author"
         component={AuthorScreenWrapper}
         options={{ title: t('author') }}
-      />
-      <Stack.Screen
-        name="Manage"
-        component={ManageScreenWrapper}
-        options={{ title: t('manage') }}
       />
       <Stack.Screen
         name="Downloads"

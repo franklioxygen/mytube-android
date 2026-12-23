@@ -403,3 +403,14 @@ test('an unparseable addedAt does not crash the screen', async () => {
   await renderScreen();
   expect(player()).toBeTruthy();
 });
+
+test.each([
+  ['visitor', false],
+  ['admin', true],
+])('Up Next shows hidden videos to a %s: %s', async (role, shown) => {
+  mockRole = role;
+  mockVideos = [makeVideo('a'), makeVideo('b', { visibility: 0 }), makeVideo('c')];
+  await renderScreen();
+  expect(screen.getByText('Title c')).toBeTruthy();
+  expect(screen.queryByText('Title b') != null).toBe(shown);
+});

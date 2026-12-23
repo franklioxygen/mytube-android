@@ -14,10 +14,10 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import {
   CollectionRepository,
-  VideoRepository,
   collectionQueryKeys,
-  videoQueryKeys,
 } from '../../../core/repositories';
+import { useCollectionVideoCount } from '../../../hooks/useCollectionVideoCount';
+import { useVisibleVideos } from '../../../hooks/useVisibleVideos';
 import { getThumbnailUrl } from '../../../core/utils/mediaUrl';
 import type { MainStackParamList } from '../../../app/navigation/RootNavigator';
 import { useSidebar } from '../context/SidebarContext';
@@ -50,14 +50,44 @@ function SectionHeader({
   );
 }
 
+// ─── Section placeholder ──────────────────────────────────────────────────────
+
+/** Shown in place of a section's items: still loading, failed to load, or really empty. */
+function SectionPlaceholder({
+  loading,
+  failed,
+  onRetry,
+  emptyText,
+}: {
+  loading: boolean;
+  failed: boolean;
+  onRetry: () => void;
+  emptyText: string;
+}) {
+  if (loading) return <Text style={styles.emptyText}>Loading…</Text>;
+  if (!failed) return <Text style={styles.emptyText}>{emptyText}</Text>;
+  return (
+    <TouchableOpacity onPress={onRetry} activeOpacity={0.7} accessibilityRole="button">
+      <Text style={styles.emptyText}>Failed to load. Tap to retry.</Text>
+    </TouchableOpacity>
+  );
+}
+
 // ─── Collections section ──────────────────────────────────────────────────────
 
 function CollectionsSection({ onNavigate }: { onNavigate: () => void }) {
   const [expanded, setExpanded] = useState(true);
   const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
-  const { data: collections = [] } = useQuery({
+  const getVideoCount = useCollectionVideoCount();
+  const {
+    data: collections = [],
+    isPending,
+    isLoadingError,
+    refetch,
+  } = useQuery({
     queryKey: collectionQueryKeys.all,
     queryFn: () => CollectionRepository.getCollections(),
+    select: list => (Array.isArray(list) ? list : []),
   });
 
   const handlePress = useCallback(
@@ -78,7 +108,12 @@ function CollectionsSection({ onNavigate }: { onNavigate: () => void }) {
       {expanded && (
         <View style={styles.sectionBody}>
           {collections.length === 0 ? (
-            <Text style={styles.emptyText}>No collections</Text>
+            <SectionPlaceholder
+              loading={isPending}
+              failed={isLoadingError}
+              onRetry={() => refetch()}
+              emptyText="No collections"
+            />
           ) : (
             collections.map(col => (
               <TouchableOpacity
@@ -92,7 +127,7 @@ function CollectionsSection({ onNavigate }: { onNavigate: () => void }) {
                   {col.name || col.title}
                 </Text>
                 <View style={styles.countBadge}>
-                  <Text style={styles.countText}>{col.videos?.length ?? 0}</Text>
+                  <Text style={styles.countText}>{getVideoCount(col)}</Text>
                 </View>
               </TouchableOpacity>
             ))
@@ -108,11 +143,7 @@ function CollectionsSection({ onNavigate }: { onNavigate: () => void }) {
 function TagsSection({ onSelectFilter }: { onSelectFilter: (tag: string | null) => void }) {
   const [expanded, setExpanded] = useState(true);
   const { filter } = useSidebar();
-  const { data: videos = [] } = useQuery({
-    queryKey: videoQueryKeys.all,
-    queryFn: () => VideoRepository.getVideos(),
-    select: list => (Array.isArray(list) ? list : []),
-  });
+  const { data: videos = [], isPending, isLoadingError, refetch } = useVisibleVideos();
 
   const tags = useMemo(() => {
     const set = new Set<string>();
@@ -132,7 +163,12 @@ function TagsSection({ onSelectFilter }: { onSelectFilter: (tag: string | null) 
       {expanded && (
         <View style={styles.sectionBody}>
           {tags.length === 0 ? (
-            <Text style={styles.emptyText}>No tags</Text>
+            <SectionPlaceholder
+              loading={isPending}
+              failed={isLoadingError}
+              onRetry={() => refetch()}
+              emptyText="No tags"
+            />
           ) : (
             <View style={styles.tagsWrap}>
               {tags.map(tag => {
@@ -166,11 +202,7 @@ function TagsSection({ onSelectFilter }: { onSelectFilter: (tag: string | null) 
 function AuthorsSection({ onSelectFilter }: { onSelectFilter: (author: string | null) => void }) {
   const [expanded, setExpanded] = useState(true);
   const { filter } = useSidebar();
-  const { data: videos = [] } = useQuery({
-    queryKey: videoQueryKeys.all,
-    queryFn: () => VideoRepository.getVideos(),
-    select: list => (Array.isArray(list) ? list : []),
-  });
+  const { data: videos = [], isPending, isLoadingError, refetch } = useVisibleVideos();
 
   const authors = useMemo(() => {
     const map = new Map<string, { avatarUri: string | null }>();
@@ -207,7 +239,12 @@ function AuthorsSection({ onSelectFilter }: { onSelectFilter: (author: string | 
       {expanded && (
         <View style={styles.sectionBody}>
           {authors.length === 0 ? (
-            <Text style={styles.emptyText}>No authors</Text>
+            <SectionPlaceholder
+              loading={isPending}
+              failed={isLoadingError}
+              onRetry={() => refetch()}
+              emptyText="No authors"
+            />
           ) : (
             authors.map(({ name, avatarUri }) => {
               const active = name === activeAuthor;

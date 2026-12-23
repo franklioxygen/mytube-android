@@ -23,4 +23,3 @@ export {
   SubscriptionRepository,
   subscriptionQueryKeys,
 } from './subscriptionRepository';
-export { ManageRepository } from './manageRepository';

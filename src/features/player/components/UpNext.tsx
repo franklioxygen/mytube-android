@@ -1,8 +1,8 @@
 import React from 'react';
 import { Image, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { formatDuration } from '../../../core/utils/formatDuration';
 import { getThumbnailUrl } from '../../../core/utils/mediaUrl';
 import type { Video } from '../../../types';
-import { formatDuration } from '../utils/playback';
 
 export function UpNextHeader({
   autoPlayNext,

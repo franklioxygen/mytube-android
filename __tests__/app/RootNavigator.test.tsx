@@ -37,7 +37,6 @@ jest.mock('../../src/features/player/screens/VideoDetailScreen', () => ({}));
 jest.mock('../../src/features/collections/screens/CollectionsScreen', () => ({}));
 jest.mock('../../src/features/collections/screens/CollectionDetailScreen', () => ({}));
 jest.mock('../../src/features/settings/screens/SettingsScreen', () => ({}));
-jest.mock('../../src/features/manage/screens/ManageScreen', () => ({}));
 jest.mock('../../src/features/author/screens/AuthorScreen', () => ({}));
 jest.mock('../../src/features/search/screens/SearchScreen', () => ({}));
 jest.mock('../../src/features/instruction/screens/InstructionScreen', () => ({}));

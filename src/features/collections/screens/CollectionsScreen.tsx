@@ -2,7 +2,7 @@
  * Collections list. Create, rename, delete for admin. Phase 7.
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -18,10 +18,9 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   CollectionRepository,
-  VideoRepository,
   collectionQueryKeys,
-  videoQueryKeys,
 } from '../../../core/repositories';
+import { useCollectionVideoCount } from '../../../hooks/useCollectionVideoCount';
 import { useAuth } from '../../../core/auth/AuthContext';
 import { canMutate } from '../../../core/utils/roleGate';
 import type { AppError } from '../../../core/api/client';
@@ -56,24 +55,7 @@ export function CollectionsScreen({ onCollectionPress }: CollectionsScreenProps)
     select: list => (Array.isArray(list) ? list : []),
   });
 
-  // Backends before v1.11.32 count hidden videos in a visitor's collections.
-  const { data: visitorVideos } = useQuery({
-    queryKey: videoQueryKeys.all,
-    queryFn: () => VideoRepository.getVideos(),
-    enabled: role === 'visitor',
-  });
-  const visibleVideoIds = useMemo(
-    () =>
-      role === 'visitor' && Array.isArray(visitorVideos)
-        ? new Set(visitorVideos.filter(v => v.visibility !== 0).map(v => v.id))
-        : null,
-    [role, visitorVideos]
-  );
-  const getVideoCount = useCallback(
-    (c: Collection) =>
-      (c.videos ?? []).filter(id => visibleVideoIds == null || visibleVideoIds.has(id)).length,
-    [visibleVideoIds]
-  );
+  const getVideoCount = useCollectionVideoCount();
 
   const createMutation = useMutation({
     mutationFn: (name: string) => CollectionRepository.createCollection(name),
