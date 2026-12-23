@@ -10,6 +10,13 @@ import { parseApiError, AppError, shouldRetry } from './errors';
 import { unwrap } from './unwrap';
 import type { RawApiResult } from './unwrap';
 import { withInFlightKey } from './inFlight';
+import {
+  CSRF_HEADER,
+  captureCsrfToken,
+  getCsrfToken,
+  isCsrfRejection,
+  refreshCsrfToken,
+} from './csrf';
 import { getRuntimeApiBaseUrl } from './runtimeBaseUrl';
 
 const MAX_RETRIES = 2;
@@ -68,15 +75,27 @@ function shouldTriggerReauth(
 }
 
 api.interceptors.request.use(config => {
-  config.baseURL = getRuntimeApiBaseUrl();
+  const baseUrl = getRuntimeApiBaseUrl();
+  config.baseURL = baseUrl;
+  // Attach CSRF token to every request; backend ignores it on GET/HEAD/OPTIONS.
+  const csrfToken = getCsrfToken(baseUrl);
+  if (csrfToken) {
+    config.headers.set(CSRF_HEADER, csrfToken);
+  } else {
+    config.headers.delete(CSRF_HEADER);
+  }
   return config;
 });
 
 api.interceptors.response.use(
-  response => response,
+  response => {
+    captureCsrfToken(response.config.baseURL, response.headers);
+    return response;
+  },
   async (error: AxiosError) => {
     const config = (error.config ?? null) as (InternalAxiosRequestConfig & {
       _retryCount?: number;
+      _csrfRetried?: boolean;
     }) | null;
     if (!config) {
       const fallbackError = parseApiError(
@@ -88,6 +107,8 @@ api.interceptors.response.use(
       if (fallbackError.code === 'UNAUTHENTICATED') onUnauthorized?.();
       return Promise.reject(fallbackError);
     }
+    // Error responses rotate the CSRF cookie too (e.g. a 401 after a restart).
+    captureCsrfToken(config.baseURL, error.response?.headers);
     const retryCount = config._retryCount ?? 0;
 
     const httpStatus = error.response?.status ?? 0;
@@ -111,6 +132,21 @@ api.interceptors.response.use(
     ) {
       config._retryCount = retryCount + 1;
       await delay(RETRY_DELAY_MS * (retryCount + 1));
+      return api.request(config);
+    }
+
+    // The backend rejects a bad CSRF token before running the handler, so the
+    // write had no effect and is safe to replay once with a fresh token. Not if
+    // the backend was switched meanwhile: the replay would go to the new one.
+    const baseUrl = config.baseURL;
+    if (
+      baseUrl != null &&
+      !config._csrfRetried &&
+      isCsrfRejection(appError) &&
+      (await refreshCsrfToken(baseUrl)) &&
+      baseUrl === getRuntimeApiBaseUrl()
+    ) {
+      config._csrfRetried = true;
       return api.request(config);
     }
 

@@ -3,6 +3,14 @@
  */
 
 import { apiGet, apiPost } from '../client';
+import {
+  CSRF_HEADER,
+  captureCsrfToken,
+  getCsrfToken,
+  isCsrfRejection,
+  refreshCsrfToken,
+} from '../csrf';
+import { parseApiError } from '../errors';
 import { buildInFlightKey } from '../inFlight';
 import {
   LoginResponseSchema,
@@ -94,14 +102,30 @@ export async function bestEffortLogoutFromBaseUrl(baseUrl: string): Promise<void
   const normalizedBaseUrl = baseUrl.trim().replace(/\/+$/, '');
   if (!normalizedBaseUrl) return;
 
-  try {
-    await axios.post(`${normalizedBaseUrl}/settings/logout`, undefined, {
+  // Uses axios directly: the shared client always targets the current backend,
+  // which has already changed by the time this request is sent.
+  const postLogout = () => {
+    const csrfToken = getCsrfToken(normalizedBaseUrl);
+    return axios.post(`${normalizedBaseUrl}/settings/logout`, undefined, {
       withCredentials: true,
       timeout: API_TIMEOUT_MS,
+      validateStatus: () => true,
       headers: {
         'Content-Type': 'application/json',
+        ...(csrfToken ? { [CSRF_HEADER]: csrfToken } : {}),
       },
     });
+  };
+
+  try {
+    let response = await postLogout();
+    if (
+      isCsrfRejection(parseApiError(response.status, response.data)) &&
+      (await refreshCsrfToken(normalizedBaseUrl))
+    ) {
+      response = await postLogout();
+    }
+    captureCsrfToken(normalizedBaseUrl, response.headers);
   } catch {
     // Best-effort session invalidation: local reset still proceeds.
   }
