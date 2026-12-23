@@ -23,10 +23,11 @@
 -keep class com.facebook.react.turbomodule.** { *; }
 -keep class com.facebook.react.fabric.** { *; }
 
-# ─── react-native-video (ExoPlayer) ──────────────────────────────────────────
+# ─── react-native-video ──────────────────────────────────────────────────────
 -keep class com.brentvatne.** { *; }
--keep class com.google.android.exoplayer2.** { *; }
--dontwarn com.google.android.exoplayer2.**
+
+# ─── react-native-config (reads BuildConfig by reflection) ───────────────────
+-keep class com.mytubeandroid.BuildConfig { *; }
 
 # ─── react-native-mmkv ───────────────────────────────────────────────────────
 -keep class com.tencent.mmkv.** { *; }

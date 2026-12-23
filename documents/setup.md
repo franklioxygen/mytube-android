@@ -62,6 +62,8 @@ http://10.0.2.2:5551
 
 > The APK is not on the Google Play Store. Sideloading is the only distribution channel right now.
 
+> **Upgrading from 0.0.8 or earlier:** releases after 0.0.8 are signed with a new key, so Android refuses to install them over the old app. Uninstall the old version once, then install the new APK and enter your backend URL again.
+
 ---
 
 ## Step 4 — Connect to your backend
@@ -83,7 +85,7 @@ The URL is saved on the device. You won't see this screen again unless you clear
 After saving the backend URL:
 
 - If **password login is enabled** on your MyTube, you'll see the login screen. Enter the admin or visitor password configured in your MyTube settings.
-- If **passkeys are registered** on your MyTube, tap the passkey button and authenticate with your fingerprint/face/PIN.
+- **Passkey login is not yet supported** in the Android app. Keep password login enabled on your MyTube backend; if only passkeys are allowed, you can't log in from the app.
 - If **login is disabled**, you'll go directly to the library.
 
 Roles work the same as on the web:

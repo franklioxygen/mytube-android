@@ -87,12 +87,17 @@ describe('env URL normalization', () => {
     expect(env.API_BASE_URL).toBe('http://172.16.0.2:5551/api');
   });
 
-  test('rejects cleartext override in production and keeps HTTPS default', () => {
+  test('rejects cleartext override in production and leaves the URL empty', () => {
     const env = loadEnvModule({
       dev: false,
       apiBaseUrl: 'http://prod.example.com/api',
     });
-    expect(env.API_BASE_URL).toBe('https://your-backend.example.com/api');
+    expect(env.API_BASE_URL).toBe('');
+  });
+
+  test('has no default URL in production', () => {
+    const env = loadEnvModule({ dev: false });
+    expect(env.API_BASE_URL).toBe('');
   });
 
   test('accepts local-network HTTP override in production', () => {

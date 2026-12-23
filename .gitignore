@@ -6,6 +6,7 @@ android/app/build/
 android/app/.cxx/
 android/build/
 android/.gradle/
+android/local.properties
 .gradle/
 ios/build/
 *.xcworkspace/xcuserdata/
@@ -18,6 +19,9 @@ ios/build/
 .env.development
 .env.production
 .env.*.local
+*.jks
+*.keystore
+!android/app/debug.keystore
 
 # Metro / React Native
 .metro-health-check*

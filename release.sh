@@ -59,7 +59,7 @@ echo "✅ versionCode: $CURRENT_VERSION_CODE → $NEW_VERSION_CODE, versionName:
 
 # Commit and Tag
 echo "📦 Committing and tagging..."
-git add package.json android/app/build.gradle
+git add package.json package-lock.json android/app/build.gradle
 git commit -m "chore(release): v$NEW_VERSION"
 git tag "v$NEW_VERSION"
 git push origin $CURRENT_BRANCH

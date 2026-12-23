@@ -8,7 +8,9 @@ describe('mediaUrl mixed-content policy', () => {
     (globalThis as { __DEV__?: boolean }).__DEV__ = false;
 
     jest.isolateModules(() => {
+      const { setRuntimeApiBaseUrl } = require('../../../src/core/api/runtimeBaseUrl');
       const { getVideoPlaybackUrl } = require('../../../src/core/utils/mediaUrl');
+      setRuntimeApiBaseUrl('https://your-backend.example.com/api');
       const url = getVideoPlaybackUrl({
         id: 'v1',
         title: 'Video',
@@ -22,7 +24,9 @@ describe('mediaUrl mixed-content policy', () => {
     (globalThis as { __DEV__?: boolean }).__DEV__ = false;
 
     jest.isolateModules(() => {
+      const { setRuntimeApiBaseUrl } = require('../../../src/core/api/runtimeBaseUrl');
       const { getVideoPlaybackUrl } = require('../../../src/core/utils/mediaUrl');
+      setRuntimeApiBaseUrl('https://your-backend.example.com/api');
       const url = getVideoPlaybackUrl({
         id: 'v1',
         title: 'Video',
@@ -60,7 +64,9 @@ describe('mediaUrl mixed-content policy', () => {
     (globalThis as { __DEV__?: boolean }).__DEV__ = false;
 
     jest.isolateModules(() => {
+      const { setRuntimeApiBaseUrl } = require('../../../src/core/api/runtimeBaseUrl');
       const { getCloudVideoRedirectUrl } = require('../../../src/core/utils/mediaUrl');
+      setRuntimeApiBaseUrl('https://your-backend.example.com/api');
       const url = getCloudVideoRedirectUrl('folder/video 1.mp4');
       expect(url).toBe(
         'https://your-backend.example.com/cloud/videos/folder%2Fvideo%201.mp4'

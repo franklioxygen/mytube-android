@@ -137,7 +137,8 @@ const getApiBaseUrl = (): string => {
   }
 
   if (typeof __DEV__ !== 'undefined' && !__DEV__) {
-    return 'https://your-backend.example.com/api';
+    // No sensible default in release builds: the user enters the URL on first launch.
+    return '';
   }
 
   return 'http://10.0.2.2:5551/api';
