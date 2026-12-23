@@ -8,6 +8,7 @@ import { SidebarProvider } from '../../../src/features/home/context/SidebarConte
 
 const mockGetVideos = jest.fn();
 const mockGetCollections = jest.fn();
+const mockNavigate = jest.fn();
 let mockRole = 'admin';
 
 jest.mock('../../../src/core/repositories', () => ({
@@ -22,7 +23,7 @@ jest.mock('../../../src/core/auth/AuthContext', () => ({
 jest.mock('../../../src/core/utils/mediaUrl', () => ({ getThumbnailUrl: () => null }));
 jest.mock('react-native-vector-icons/MaterialIcons', () => 'MaterialIcons');
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: jest.fn() }),
+  useNavigation: () => ({ navigate: mockNavigate }),
   useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]),
 }));
 
@@ -191,5 +192,63 @@ describe('HomeScreen', () => {
     await screen.findByText('First video');
     expect(screen.getByRole('tab', { name: 'ALL VIDEOS', selected: true })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'HISTORY', selected: false })).toBeTruthy();
+  });
+
+  test('a sidebar collection opens it and closes the sidebar', async () => {
+    mockGetCollections.mockResolvedValue([{ id: 'c1', name: 'Mix', videos: ['v1'] }]);
+    renderHome();
+    fireEvent.press(screen.getByLabelText('Toggle sidebar'));
+    fireEvent.press(await screen.findByText('Mix'));
+    expect(mockNavigate).toHaveBeenCalledWith('CollectionDetail', { collectionId: 'c1' });
+    expect(backHandlers).toHaveLength(0);
+  });
+
+  test('sidebar filters narrow the list, and choosing the active one again clears it', async () => {
+    mockGetVideos.mockResolvedValue([
+      video,
+      { id: 'v2', title: 'Second video', author: 'Bob', tags: ['news'] },
+    ]);
+    renderHome();
+    await screen.findByText('First video');
+
+    fireEvent.press(screen.getByLabelText('Toggle sidebar'));
+    fireEvent.press(screen.getByText('news'));
+    expect(screen.queryByText('First video')).toBeNull();
+    expect(screen.getByText('Second video')).toBeTruthy();
+    expect(screen.getByText('Tag: news')).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText('Toggle sidebar'));
+    fireEvent.press(screen.getByLabelText('Ann'));
+    expect(screen.getByText('Author: Ann')).toBeTruthy();
+    expect(screen.getByText('First video')).toBeTruthy();
+    expect(screen.queryByText('Second video')).toBeNull();
+
+    fireEvent.press(screen.getByLabelText('Toggle sidebar'));
+    fireEvent.press(screen.getByLabelText('Ann'));
+    expect(screen.queryByText('Author: Ann')).toBeNull();
+    expect(screen.getByText('Second video')).toBeTruthy();
+  });
+
+  test.each([
+    ['Date Added (Newest)', ['C', 'B', 'A']],
+    ['Date Added (Oldest)', ['A', 'B', 'C']],
+    ['Views (High to Low)', ['B', 'A', 'C']],
+    ['Views (Low to High)', ['C', 'A', 'B']],
+    ['Name (A-Z)', ['A', 'B', 'C']],
+    ['Video Create Date (Newest)', ['A', 'C', 'B']],
+    ['Video Create Date (Oldest)', ['B', 'C', 'A']],
+  ])('sorts by %s', async (label, order) => {
+    mockGetVideos.mockResolvedValue([
+      { id: 'b', title: 'Clip B', addedAt: 2000, viewCount: 9, date: '2020-01-01' },
+      { id: 'a', title: 'Clip A', createdAt: 1000, viewCount: 5, date: '2024-01-01' },
+      { id: 'c', title: 'Clip C', addedAt: 3000, date: '2022-01-01' },
+    ]);
+    renderHome();
+    await screen.findByText('Clip A');
+    fireEvent.press(screen.getByLabelText('Sort'));
+    fireEvent.press(screen.getByText(label));
+    expect(screen.getAllByText(/^Clip /).map(node => node.props.children)).toEqual(
+      order.map(name => `Clip ${name}`)
+    );
   });
 });

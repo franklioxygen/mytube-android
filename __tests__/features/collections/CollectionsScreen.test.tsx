@@ -1,4 +1,5 @@
 import React from 'react';
+import { Alert } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import '../../../src/app/i18n';
@@ -94,6 +95,59 @@ describe('CollectionsScreen', () => {
     // The row and the dialog button; the other row keeps its label.
     expect(screen.getAllByText('Saving…')).toHaveLength(2);
     expect(screen.getAllByText('Edit')).toHaveLength(1);
+  });
+
+  test('renames with the trimmed name, and keeps the dialog open on failure', async () => {
+    mockRepo.updateCollection.mockRejectedValueOnce({ message: 'locked' });
+    await renderScreen();
+    fireEvent.press(screen.getAllByText('Edit')[0]);
+    fireEvent.changeText(screen.getByDisplayValue('One'), '  Uno ');
+    fireEvent.press(screen.getByText('Save'));
+    await flush();
+    expect(mockRepo.updateCollection).toHaveBeenCalledWith('c1', { name: 'Uno' });
+    expect(mockSnackbar.showError).toHaveBeenCalledWith('locked');
+    expect(screen.getByText('Save')).toBeTruthy();
+
+    mockRepo.updateCollection.mockResolvedValueOnce({});
+    fireEvent.press(screen.getByText('Save'));
+    await flush();
+    expect(screen.queryByText('Save')).toBeNull();
+    expect(mockRepo.getCollections).toHaveBeenCalledTimes(2);
+  });
+
+  describe('delete', () => {
+    /** Presses Delete on the first row, then the destructive button of the dialog. */
+    async function confirmDelete() {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      await renderScreen();
+      fireEvent.press(screen.getAllByText('Delete')[0]);
+      expect(mockRepo.deleteCollection).not.toHaveBeenCalled();
+      const confirm = alert.mock.calls[0][2]?.find(button => button.style === 'destructive');
+      alert.mockRestore();
+      act(() => confirm?.onPress?.());
+      await flush();
+    }
+
+    test('asks first, keeps the videos and reloads the list', async () => {
+      mockRepo.deleteCollection.mockResolvedValue({ success: true });
+      await confirmDelete();
+      expect(mockRepo.deleteCollection).toHaveBeenCalledWith('c1', false);
+      expect(mockRepo.getCollections).toHaveBeenCalledTimes(2);
+      expect(mockSnackbar.showError).not.toHaveBeenCalled();
+    });
+
+    test('treats an already deleted collection as done', async () => {
+      mockRepo.deleteCollection.mockRejectedValue({ code: 'NOT_FOUND', message: 'gone' });
+      await confirmDelete();
+      expect(mockSnackbar.showError).not.toHaveBeenCalled();
+      expect(mockRepo.getCollections).toHaveBeenCalledTimes(2);
+    });
+
+    test('reports any other failure', async () => {
+      mockRepo.deleteCollection.mockRejectedValue({ code: 'SERVER', message: 'busy' });
+      await confirmDelete();
+      expect(mockSnackbar.showError).toHaveBeenCalledWith('busy');
+    });
   });
 
   test('a visitor only sees visible videos counted', async () => {

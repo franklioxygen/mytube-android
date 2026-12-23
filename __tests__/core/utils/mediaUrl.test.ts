@@ -80,6 +80,7 @@ describe('mediaUrl paths', () => {
     setRuntimeApiBaseUrl,
   } = require('../../../src/core/api/runtimeBaseUrl');
   const {
+    getAuthorAvatarUrl,
     getMountVideoUrl,
     getThumbnailUrl,
     getVideoPlaybackUrl,
@@ -117,5 +118,22 @@ describe('mediaUrl paths', () => {
       `${HOST}/cloud/images/a%2Fb%20c.jpg`
     );
     expect(getThumbnailUrl({ ...video, thumbnailPath: 'cloud:' })).toBe('');
+  });
+
+  test('plays mounted files through the streaming route and leaves cloud files unresolved', () => {
+    expect(getVideoPlaybackUrl({ ...video, videoPath: 'mount:/nas/a.mp4' })).toBe(
+      `${HOST}/api/mount-video/v1`
+    );
+    expect(getVideoPlaybackUrl({ ...video, videoPath: 'cloud:a.mp4' })).toBe('');
+    expect(getVideoPlaybackUrl(video)).toBe('');
+  });
+
+  test.each([
+    ['/avatars/a b.jpg', `${HOST}/avatars/a%20b.jpg`],
+    ['https://cdn.example.com/a.jpg', 'https://cdn.example.com/a.jpg'],
+    ['cloud:a.jpg', ''],
+    [undefined, ''],
+  ])('resolves the author avatar %s', (authorAvatarPath, expected) => {
+    expect(getAuthorAvatarUrl({ ...video, authorAvatarPath })).toBe(expected);
   });
 });

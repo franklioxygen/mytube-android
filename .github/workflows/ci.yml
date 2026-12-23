@@ -34,7 +34,7 @@ jobs:
         run: npm run typecheck
 
       - name: Test
-        run: npm test -- --ci
+        run: npm test -- --ci --coverage
 
   android-build:
     name: Android debug build
