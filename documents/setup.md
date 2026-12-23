@@ -37,7 +37,7 @@ Use your MyTube server's LAN IP directly: `http://192.168.X.X:5551`.
 
 - The phone must be on the same Wi-Fi network as the MyTube server.
 - This is fine for testing but won't work when you're away from home.
-- HTTP is acceptable here because the traffic stays inside your LAN.
+- HTTP is acceptable here because the traffic stays inside your LAN. The app accepts `http://` for private IP addresses (including Tailscale's `100.64.0.0/10`), single-word hostnames such as `http://nas:5551`, and names ending in `.local`, `.lan`, `.home`, `.internal`, `.localdomain` or `.home.arpa`. Any other address needs HTTPS.
 
 ### C) Android emulator (developers)
 

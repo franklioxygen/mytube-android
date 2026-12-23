@@ -51,6 +51,7 @@ const enTranslation = {
   actionDelete: 'Delete',
   actionRetry: 'Retry',
   actionBack: 'Back',
+  clear: 'Clear',
 
   sectionQueue: 'Queue',
   sectionHistory: 'History',
@@ -108,6 +109,7 @@ const esTranslation = {
   actionDelete: 'Eliminar',
   actionRetry: 'Reintentar',
   actionBack: 'Atrás',
+  clear: 'Borrar',
 
   sectionQueue: 'Cola',
   sectionHistory: 'Historial',
@@ -165,6 +167,7 @@ const zhTranslation = {
   actionDelete: '删除',
   actionRetry: '重试',
   actionBack: '返回',
+  clear: '清除',
 
   sectionQueue: '队列',
   sectionHistory: '历史',

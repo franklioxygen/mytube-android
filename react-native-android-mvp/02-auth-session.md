@@ -74,7 +74,7 @@ fetch(url, {
 
 ## 5.3 Android cleartext
 
-If using `http://` during local dev, allow cleartext traffic in Android network security config.
+Cleartext traffic is allowed in the Android network security config. Release builds limit it to local-network hosts in app code; see `09-security.md`.
 
 ## 6. Auth State Probe Strategy
 
@@ -102,4 +102,4 @@ Use returned role to gate write actions:
 - Do not persist password in AsyncStorage/plain files.
 - Prefer OS secure storage for sensitive local state.
 - Do not log full response headers containing cookies.
-- Enforce HTTPS in production.
+- Enforce HTTPS in production, except for local-network hosts.

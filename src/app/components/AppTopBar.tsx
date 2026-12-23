@@ -16,6 +16,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import type { MainStackParamList } from '../navigation/RootNavigator';
 import { MobileMenu } from './MobileMenu';
 import { useSettingsQuery } from '../../core/repositories';
@@ -78,22 +79,40 @@ export function AppTopBar() {
         </View>
       </TouchableOpacity>
 
-      <TextInput
-        style={styles.input}
-        placeholder={t('searchVideosPlaceholder')}
-        placeholderTextColor="#888"
-        value={inputText}
-        onChangeText={setInputText}
-        onSubmitEditing={handleSubmit}
-        returnKeyType="search"
-      />
+      <View style={styles.searchWrap}>
+        <TextInput
+          style={styles.input}
+          placeholder={t('searchVideosPlaceholder')}
+          placeholderTextColor="#888"
+          value={inputText}
+          onChangeText={setInputText}
+          onSubmitEditing={handleSubmit}
+          returnKeyType="search"
+        />
+        {inputText.length > 0 && (
+          <TouchableOpacity
+            style={styles.clearButton}
+            onPress={() => setInputText('')}
+            accessibilityLabel={t('clear')}
+          >
+            <MaterialIcons name="close" size={18} color="#aaa" />
+          </TouchableOpacity>
+        )}
+        <TouchableOpacity
+          style={styles.submitButton}
+          onPress={handleSubmit}
+          accessibilityLabel={t('search')}
+        >
+          <MaterialIcons name="search" size={22} color="#fff" />
+        </TouchableOpacity>
+      </View>
 
       <TouchableOpacity
         style={styles.menuButton}
         onPress={openMenu}
         accessibilityLabel={t('menu')}
       >
-        <Text style={styles.menuIcon}>☰</Text>
+        <MaterialIcons name="menu" size={24} color="#fff" />
       </TouchableOpacity>
       <MobileMenu
         visible={menuVisible}
@@ -144,18 +163,34 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  menuIcon: {
-    color: '#fff',
-    fontSize: 22,
-  },
-  input: {
+  searchWrap: {
     flex: 1,
     height: 40,
     marginRight: 8,
-    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#2a2a2a',
-    borderRadius: 8,
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  input: {
+    flex: 1,
+    height: '100%',
+    paddingHorizontal: 16,
     color: '#fff',
     fontSize: 14,
+  },
+  clearButton: {
+    width: 32,
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  submitButton: {
+    height: '100%',
+    paddingHorizontal: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#0a7ea4',
   },
 });

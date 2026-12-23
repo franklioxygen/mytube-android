@@ -95,6 +95,14 @@ describe('env URL normalization', () => {
     expect(env.API_BASE_URL).toBe('https://your-backend.example.com/api');
   });
 
+  test('accepts local-network HTTP override in production', () => {
+    const env = loadEnvModule({
+      dev: false,
+      apiBaseUrl: 'http://192.168.1.50:5551',
+    });
+    expect(env.API_BASE_URL).toBe('http://192.168.1.50:5551/api');
+  });
+
   test('accepts HTTPS override in production', () => {
     const env = loadEnvModule({
       dev: false,
@@ -109,5 +117,18 @@ describe('env URL normalization', () => {
       legacyApiBaseUrl: 'http://legacy.example.com:5551',
     });
     expect(env.API_BASE_URL).toBe('http://legacy.example.com:5551/api');
+  });
+
+  test('blocks cleartext beyond the local network in release builds only', () => {
+    const release = loadEnvModule({ dev: false });
+    expect(release.isBlockedCleartextUrl('http://example.com/api')).toBe(true);
+    expect(release.isBlockedCleartextUrl('HTTP://example.com/api')).toBe(true);
+    expect(release.isBlockedCleartextUrl('https://example.com/api')).toBe(false);
+    expect(release.isBlockedCleartextUrl('http://192.168.1.50:5551/api')).toBe(
+      false
+    );
+
+    const dev = loadEnvModule({ dev: true });
+    expect(dev.isBlockedCleartextUrl('http://example.com/api')).toBe(false);
   });
 });
