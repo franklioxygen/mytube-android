@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getAuthorChannelUrl, getVideo } from '../../../core/api/endpoints/videos';
-import { getCloudSignedUrl } from '../../../core/api/endpoints/cloud';
+import { useQuery } from '@tanstack/react-query';
+import { getVideo } from '../../../core/api/endpoints/videos';
+import { CloudRepository, VideoRepository } from '../../../core/repositories';
 import {
   getCloudVideoRedirectUrl,
   getVideoPlaybackUrl,
@@ -23,7 +24,7 @@ async function resolvePlaybackUrl(video: Video): Promise<string> {
   const name = video.videoPath.replace(/^cloud:/, '').trim();
   if (name.length === 0) return '';
   try {
-    const signedUrl = getCloudSignedUrlValue(await getCloudSignedUrl(name, 'video'));
+    const signedUrl = getCloudSignedUrlValue(await CloudRepository.getSignedUrl(name, 'video'));
     const resolved = signedUrl && getVideoPlaybackUrl({ ...video, signedUrl });
     if (resolved) return resolved;
   } catch {
@@ -42,19 +43,37 @@ interface PlaybackSource {
 interface VideoDetailState {
   video: Video | null;
   playback: PlaybackSource | null;
-  authorChannelUrl: string | null;
   loading: boolean;
   error: string | null;
 }
 
 export type LoadResult = 'loaded' | 'failed' | 'superseded';
 
-/** Loads a video and its playback URL. Only the latest request may update state. */
+/** Optional extra: null while loading and when the backend does not know it. */
+export function useAuthorChannelUrl(sourceUrl: string | undefined): string | null {
+  const { data } = useQuery({
+    queryKey: ['authorChannelUrl', sourceUrl],
+    queryFn: async () => {
+      const channel = await VideoRepository.getAuthorChannelUrl(sourceUrl ?? '');
+      return channel.success ? channel.channelUrl ?? null : null;
+    },
+    enabled: typeof sourceUrl === 'string' && sourceUrl.trim().length > 0,
+  });
+  return data ?? null;
+}
+
+/**
+ * Loads a video and its playback URL. Only the latest request may update state.
+ *
+ * Deliberately not a query: a cached video would resume at an old position, and a
+ * background refetch (every change to a video invalidates `videos`) could replace
+ * the signed URL and restart the player. The endpoint is called directly because
+ * VideoRepository.getVideo waits for a thumbnail URL that the player does not show.
+ */
 export function useVideoDetail(videoId: string) {
   const [state, setState] = useState<VideoDetailState>({
     video: null,
     playback: null,
-    authorChannelUrl: null,
     loading: true,
     error: null,
   });
@@ -73,16 +92,6 @@ export function useVideoDetail(videoId: string) {
       try {
         const video = await getVideo(videoId);
         if (!update({ video })) return 'superseded';
-
-        if (typeof video.sourceUrl === 'string' && video.sourceUrl.trim().length > 0) {
-          getAuthorChannelUrl(video.sourceUrl)
-            .then(channel => {
-              if (channel.success) update({ authorChannelUrl: channel.channelUrl });
-            })
-            .catch(() => {
-              // optional metadata enhancement
-            });
-        }
 
         const url = await resolvePlaybackUrl(video);
         const playback = {

@@ -1,10 +1,11 @@
 import React from 'react';
-import { AppState, Linking, Share } from 'react-native';
+import { AppState, Linking, Share, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { VideoDetailScreen } from '../../../src/features/player/screens/VideoDetailScreen';
 import { setRuntimeApiBaseUrl } from '../../../src/core/api/runtimeBaseUrl';
-import type { Video } from '../../../src/types';
+import { AddToCollectionDialog } from '../../../src/features/player/components/AddToCollectionDialog';
+import type { Collection, Video } from '../../../src/types';
 
 const mockSeek = jest.fn();
 const mockPresent = jest.fn();
@@ -30,6 +31,13 @@ jest.mock('react-native-video', () => {
   };
 });
 jest.mock('react-native-vector-icons/MaterialIcons', () => 'Icon');
+jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context'),
+  initialWindowMetrics: {
+    frame: { x: 0, y: 0, width: 400, height: 800 },
+    insets: { top: 24, bottom: 48, left: 0, right: 0 },
+  },
+}));
 
 let mockFocused = true;
 jest.mock('@react-navigation/native', () => ({ useIsFocused: () => mockFocused }));
@@ -44,6 +52,7 @@ const mockSnackbar = { show: jest.fn(), showError: jest.fn() };
 jest.mock('../../../src/app/providers', () => ({ useSnackbar: () => mockSnackbar }));
 
 const mockApi = {
+  getVideos: jest.fn(),
   getVideo: jest.fn(),
   getVideoComments: jest.fn(),
   getAuthorChannelUrl: jest.fn(),
@@ -56,7 +65,7 @@ const mockApi = {
 jest.mock('../../../src/core/api/endpoints/videos', () =>
   Object.fromEntries(
     [
-      'getVideo', 'getVideoComments', 'getAuthorChannelUrl', 'postVideoView',
+      'getVideos', 'getVideo', 'getVideoComments', 'getAuthorChannelUrl', 'postVideoView',
       'putVideoProgress', 'postVideoRate', 'putVideo', 'deleteVideo',
     ].map(name => [
       name,
@@ -68,13 +77,12 @@ jest.mock('../../../src/core/api/endpoints/cloud', () => ({ getCloudSignedUrl: j
 
 let mockSettings: Record<string, unknown> = {};
 let mockVideos: Video[] = [];
-jest.mock('../../../src/core/repositories', () => ({
-  settingsQueryKeys: { settings: ['settings'] },
-  videoQueryKeys: { all: ['videos'] },
-  collectionQueryKeys: { all: ['collections'] },
-  SettingsRepository: { getSettings: () => Promise.resolve(mockSettings) },
-  VideoRepository: { getVideos: () => Promise.resolve(mockVideos) },
-  CollectionRepository: { getCollections: () => Promise.resolve([]) },
+let mockCollections: Collection[] = [];
+jest.mock('../../../src/core/api/endpoints/settings', () => ({
+  getSettings: () => Promise.resolve(mockSettings),
+}));
+jest.mock('../../../src/core/api/endpoints/collections', () => ({
+  getCollections: () => Promise.resolve(mockCollections),
 }));
 
 const makeVideo = (id: string, extra: Partial<Video> = {}): Video => ({
@@ -133,6 +141,8 @@ beforeEach(() => {
   });
   jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
   jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+  mockCollections = [];
+  mockApi.getVideos.mockImplementation(() => Promise.resolve(mockVideos));
   mockApi.getVideo.mockImplementation((id: string) => Promise.resolve(makeVideo(id)));
   mockApi.getAuthorChannelUrl.mockResolvedValue({ success: false, channelUrl: null });
   mockApi.postVideoView.mockResolvedValue({ success: true });
@@ -396,6 +406,77 @@ test('failed comments are reported', async () => {
   await act(async () => { fireEvent.press(screen.getByText('Show Comments')); });
   expect(mockSnackbar.showError).toHaveBeenCalledWith('Failed to load comments.');
   expect(screen.getByText('Show Comments')).toBeTruthy();
+});
+
+test('saving a tag reloads neither the video nor the comments', async () => {
+  mockApi.getVideoComments.mockResolvedValue([{ id: 'c1', author: 'Bo', content: 'Nice' }]);
+  mockSettings = { tags: ['music'] };
+  await renderScreen();
+  await act(async () => { fireEvent.press(screen.getByText('Show Comments')); });
+  expect(screen.getByText('Nice')).toBeTruthy();
+  await press('Edit tags');
+  await act(async () => { fireEvent.press(screen.getByText('music')); });
+  await settle();
+  expect(mockApi.putVideo).toHaveBeenCalledWith('a', { tags: ['music'] });
+  expect(mockSnackbar.show).toHaveBeenCalledWith('Tags updated.');
+  expect(mockApi.getVideos).toHaveBeenCalledTimes(2);
+  expect(mockApi.getVideo).toHaveBeenCalledTimes(1);
+  expect(mockApi.getVideoComments).toHaveBeenCalledTimes(1);
+});
+
+test('the tags sheet stays above the navigation bar and keeps unsaved input', async () => {
+  await renderScreen();
+  await press('Edit tags');
+  const sheet = StyleSheet.flatten(screen.getByTestId('tags-sheet').props.style);
+  expect(sheet).toMatchObject({ padding: 20, paddingBottom: 68 });
+  fireEvent.changeText(screen.getByPlaceholderText('Add a tag…'), 'dra');
+  await press('Close');
+  expect(screen.queryByTestId('tags-sheet')).toBeNull();
+  await press('Edit tags');
+  expect(screen.getByPlaceholderText('Add a tag…').props.value).toBe('dra');
+});
+
+test('deleting leaves the screen without saving the position of the deleted video', async () => {
+  mockApi.deleteVideo.mockResolvedValue({ success: true });
+  const onBack = jest.fn();
+  await renderScreen({ onBack, playback: { autoPlay: true } });
+  await startPlaying();
+  await emit('onProgress', { currentTime: 12 });
+  await press('Delete');
+  await act(async () => { fireEvent.press(screen.getByText('Delete')); });
+  await settle();
+  expect(mockApi.deleteVideo).toHaveBeenCalledWith('a');
+  expect(onBack).toHaveBeenCalledTimes(1);
+  screen.unmount();
+  expect(mockApi.putVideoProgress).not.toHaveBeenCalled();
+});
+
+test('a failed delete is reported and keeps the dialog open', async () => {
+  mockApi.deleteVideo.mockRejectedValue({ message: 'locked' });
+  const onBack = jest.fn();
+  await renderScreen({ onBack });
+  await press('Delete');
+  await act(async () => { fireEvent.press(screen.getByText('Delete')); });
+  await settle();
+  expect(mockSnackbar.showError).toHaveBeenCalledWith('locked');
+  expect(screen.getByText('modalDeleteVideoTitle')).toBeTruthy();
+  expect(onBack).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['visitor', '1 videos'],
+  ['admin', '2 videos'],
+])('collection counts for a %s: %s', async (role, count) => {
+  mockRole = role;
+  mockVideos = [makeVideo('a'), makeVideo('b', { visibility: 0 })];
+  mockCollections = [{ id: 'k', name: 'Mix', videos: ['a', 'b'] } as Collection];
+  render(
+    <QueryClientProvider client={client}>
+      <AddToCollectionDialog visible onClose={jest.fn()} videoId="a" />
+    </QueryClientProvider>
+  );
+  await settle(10);
+  expect(screen.getByText(count)).toBeTruthy();
 });
 
 test('an unparseable addedAt does not crash the screen', async () => {

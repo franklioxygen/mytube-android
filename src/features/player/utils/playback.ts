@@ -45,6 +45,18 @@ export function isHttpUrl(url: string | null | undefined): url is string {
   return typeof url === 'string' && /^https?:\/\//i.test(url);
 }
 
+/** The page the video was downloaded from, if it is a usable link. */
+export function getSourceUrl(video: Pick<Video, 'sourceUrl'>): string | null {
+  return isHttpUrl(video.sourceUrl) ? video.sourceUrl : null;
+}
+
+/** Name of the resolution, from the height of the video track. */
+export function getResolutionLabel(height: number): string {
+  if (height >= 2160) return '4K';
+  const standard = [1440, 1080, 720, 480, 360, 240].find(h => height >= h);
+  return `${standard ?? height}P`;
+}
+
 /** Format YYYYMMDD or ISO-like date strings to YYYY-MM-DD; returns null when not parseable. */
 export function formatDate(date: string | undefined): string | null {
   if (!date) return null;
