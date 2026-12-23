@@ -20,11 +20,12 @@ import { SearchScreen } from '../../features/search/screens/SearchScreen';
 import { InstructionScreen } from '../../features/instruction/screens/InstructionScreen';
 import { DownloadsScreen } from '../../features/downloads/screens/DownloadsScreen';
 import { SubscriptionsScreen } from '../../features/subscriptions/screens/SubscriptionsScreen';
+import type { PlaybackCarryOver } from '../../features/player/utils/playback';
 import { AppTopBar } from '../components/AppTopBar';
 
 export type MainStackParamList = {
   Home: undefined;
-  VideoDetail: { videoId: string };
+  VideoDetail: { videoId: string; playback?: PlaybackCarryOver };
   CollectionDetail: { collectionId: string };
   Collections: undefined;
   Settings: undefined;
@@ -59,15 +60,24 @@ function VideoDetailScreenWrapper({
   route,
   navigation,
 }: {
-  route: { params: { videoId: string } };
-  navigation: { goBack: () => void; navigate: (s: string, p: object) => void };
+  route: { params: MainStackParamList['VideoDetail'] };
+  navigation: {
+    goBack: () => void;
+    navigate: (s: string, p: object) => void;
+    replace: (s: 'VideoDetail', p: MainStackParamList['VideoDetail']) => void;
+  };
 }) {
   return (
     <VideoDetailScreen
       videoId={route.params.videoId}
       onBack={() => navigation.goBack()}
       onAuthorPress={name => navigation.navigate('Author', { authorName: name })}
-      onVideoPress={id => navigation.navigate('VideoDetail', { videoId: id })}
+      playback={route.params.playback}
+      // Replace, so a chain of Up Next videos does not keep a native player alive
+      // for each one; back still returns to where the first video was opened.
+      onVideoPress={(id, playback) =>
+        navigation.replace('VideoDetail', { videoId: id, playback })
+      }
     />
   );
 }

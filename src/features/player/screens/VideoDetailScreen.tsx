@@ -4,7 +4,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AppState,
+  Alert,
   View,
   Text,
   ScrollView,
@@ -16,22 +16,23 @@ import {
   FlatList,
   Linking,
   Image,
-  Switch,
   useWindowDimensions,
-  PanResponder,
   Share,
   TextInput,
 } from 'react-native';
-import type { AppStateStatus, LayoutChangeEvent } from 'react-native';
 import Video, { TextTrackType, SelectedTrackType } from 'react-native-video';
-import type { VideoRef, TextTracks, OnLoadData } from 'react-native-video';
+import type {
+  VideoRef,
+  TextTracks,
+  OnLoadData,
+  OnProgressData,
+  OnVideoErrorData,
+} from 'react-native-video';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
-  getVideo,
   getVideoComments,
-  getAuthorChannelUrl,
   postVideoView,
   putVideoProgress,
   postVideoRate,
@@ -44,46 +45,44 @@ import {
   VideoRepository,
   videoQueryKeys,
 } from '../../../core/repositories';
-import { getCloudSignedUrl } from '../../../core/api/endpoints/cloud';
-import {
-  getCloudVideoRedirectUrl,
-  getVideoPlaybackUrl,
-  getThumbnailUrl,
-  getAuthorAvatarUrl,
-} from '../../../core/utils/mediaUrl';
-import { getRuntimeHostBase } from '../../../core/api/runtimeBaseUrl';
+import { getAuthorAvatarUrl, toAbsoluteUrl } from '../../../core/utils/mediaUrl';
 import { useAuth } from '../../../core/auth/AuthContext';
 import { canMutate } from '../../../core/utils/roleGate';
 import { CollectionRepository, collectionQueryKeys } from '../../../core/repositories';
 import { useSnackbar } from '../../../app/providers';
-import type { Video as VideoType, Comment, Collection } from '../../../types';
+import type { Comment, Collection } from '../../../types';
+import { ControlButton } from '../components/ControlButton';
+import { ProgressSlider } from '../components/ProgressSlider';
+import { UpNextEmpty, UpNextHeader, UpNextItem } from '../components/UpNext';
+import { usePlaybackState } from '../hooks/usePlaybackState';
+import { useVideoDetail } from '../hooks/useVideoDetail';
+import {
+  formatDate,
+  getPlayerHeight,
+  getUpNextVideos,
+  isHttpUrl,
+} from '../utils/playback';
+import type { PlaybackCarryOver } from '../utils/playback';
+import { createPlaybackClock } from '../utils/playbackClock';
+import {
+  createLatestValueWriter,
+  createProgressWriter,
+  createViewCounter,
+} from '../utils/writers';
 
 interface VideoDetailScreenProps {
   videoId: string;
   onBack: () => void;
   onAuthorPress?: (authorName: string) => void;
-  onVideoPress?: (videoId: string) => void;
+  onVideoPress?: (videoId: string, playback: PlaybackCarryOver) => void;
+  /** Player state carried over from the previous video. */
+  playback?: PlaybackCarryOver;
 }
 
-function formatSeconds(secs: number): string {
-  if (!Number.isFinite(secs) || secs < 0) return '0:00';
-  const h = Math.floor(secs / 3600);
-  const m = Math.floor((secs % 3600) / 60);
-  const s = Math.floor(secs % 60);
-  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  return `${m}:${String(s).padStart(2, '0')}`;
-}
-
-/** Format duration string: if it's a plain number of seconds, convert to mm:ss or h:mm:ss. */
-function formatDuration(duration: string): string {
-  const secs = Number(duration);
-  if (!Number.isFinite(secs) || duration.includes(':')) return duration;
-  return formatSeconds(secs);
-}
-
-function clamp01(v: number): number {
-  return Math.max(0, Math.min(1, v));
-}
+const CLOSE_HIT_SLOP = 12;
+const ACTION_HIT_SLOP = { top: 6, bottom: 6, left: 3, right: 3 };
+const STAR_HIT_SLOP = { top: 10, bottom: 10 };
+const TAG_REMOVE_HIT_SLOP = { top: 12, bottom: 12, left: 4, right: 12 };
 
 function resolveFromHeight(h: number): string {
   if (h >= 2160) return '4K';
@@ -101,147 +100,22 @@ function sourceLabel(source: string | undefined): string {
   return source.charAt(0).toUpperCase() + source.slice(1);
 }
 
-/** Format YYYYMMDD or ISO-like date strings to YYYY-MM-DD; returns null when not parseable. */
-function formatPublishDate(date: string | undefined): string | null {
-  if (!date) return null;
-  if (/^\d{8}$/.test(date)) {
-    return `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`;
-  }
-  const ms = new Date(date).getTime();
-  if (Number.isFinite(ms) && ms > 0) {
-    return new Date(ms).toISOString().split('T')[0];
-  }
-  return null;
-}
-
-/** Draggable progress slider with time display. */
-function ProgressSlider({
-  currentTime,
-  duration,
-  onSeekTo,
-}: {
-  currentTime: number;
-  duration: number;
-  onSeekTo: (seconds: number) => void;
-}) {
-  const [seekRatio, setSeekRatio] = useState<number | null>(null);
-  const widthRef = useRef(0);
-  const latestRef = useRef({ duration, onSeekTo });
-  latestRef.current = { duration, onSeekTo };
-
-  const ratio = duration > 0 ? clamp01(currentTime / duration) : 0;
-  const displayRatio = seekRatio !== null ? seekRatio : ratio;
-
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: (e) => {
-        if (widthRef.current > 0 && latestRef.current.duration > 0) {
-          setSeekRatio(clamp01(e.nativeEvent.locationX / widthRef.current));
-        }
-      },
-      onPanResponderMove: (e) => {
-        if (widthRef.current > 0) {
-          setSeekRatio(clamp01(e.nativeEvent.locationX / widthRef.current));
-        }
-      },
-      onPanResponderRelease: (e) => {
-        const w = widthRef.current;
-        const { duration: d, onSeekTo: seek } = latestRef.current;
-        if (w > 0 && d > 0) {
-          seek(clamp01(e.nativeEvent.locationX / w) * d);
-        }
-        setSeekRatio(null);
-      },
-      onPanResponderTerminate: () => setSeekRatio(null),
-    })
-  ).current;
-
-  const pct = `${(displayRatio * 100).toFixed(2)}%` as unknown as number;
-
-  return (
-    <View style={sliderStyles.row}>
-      <Text style={sliderStyles.time}>{formatSeconds(currentTime)}</Text>
-      <View
-        style={sliderStyles.track}
-        onLayout={(e: LayoutChangeEvent) => {
-          widthRef.current = e.nativeEvent.layout.width;
-        }}
-        {...panResponder.panHandlers}
-      >
-        <View style={sliderStyles.rail} />
-        <View style={[sliderStyles.fill, { width: pct }]} />
-        <View style={[sliderStyles.thumb, { left: pct, marginLeft: -7 }]} />
-      </View>
-      <Text style={sliderStyles.time}>{formatSeconds(duration)}</Text>
-    </View>
-  );
-}
-
-const sliderStyles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingTop: 8,
-    paddingBottom: 4,
-    gap: 8,
-  },
-  time: {
-    color: '#ccc',
-    fontSize: 11,
-    minWidth: 38,
-    textAlign: 'center',
-  },
-  track: {
-    flex: 1,
-    height: 20,
-    position: 'relative',
-    justifyContent: 'center',
-  },
-  rail: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: 4,
-    backgroundColor: '#444',
-    borderRadius: 2,
-  },
-  fill: {
-    position: 'absolute',
-    left: 0,
-    height: 4,
-    backgroundColor: '#0a7ea4',
-    borderRadius: 2,
-  },
-  thumb: {
-    position: 'absolute',
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: '#fff',
-    top: 3,
-  },
-});
-
-const PROGRESS_WRITE_INTERVAL_MS = 10000;
-const VIEW_RESUME_GAP_MS = 5000;
-
 function runAsync(task: Promise<unknown>): void {
   task.catch(() => {});
 }
 
-function getCloudSignedUrlValue(response: unknown): string | null {
-  if (response == null || typeof response !== 'object') return null;
-  const payload = response as { success?: unknown; url?: unknown };
-  if (payload.success === false) return null;
-  return typeof payload.url === 'string' && payload.url.length > 0
-    ? payload.url
-    : null;
+/** Every video gets a fresh player: nothing from the previous one may leak in. */
+export function VideoDetailScreen(props: VideoDetailScreenProps) {
+  return <VideoDetail key={props.videoId} {...props} />;
 }
 
-export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress }: VideoDetailScreenProps) {
+function VideoDetail({
+  videoId,
+  onBack,
+  onAuthorPress,
+  onVideoPress,
+  playback: carryOver,
+}: VideoDetailScreenProps) {
   const { t } = useTranslation();
   const { width, height } = useWindowDimensions();
   const shortEdge = Math.min(width, height);
@@ -259,27 +133,25 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
   const [tagsModalVisible, setTagsModalVisible] = useState(false);
 
   // Playback state
-  const [playbackRate, setPlaybackRate] = useState(1);
-  const [autoPlayNext, setAutoPlayNext] = useState(false);
-  const [isPaused, setIsPaused] = useState(true);
+  const [playbackRate, setPlaybackRate] = useState(carryOver?.playbackRate ?? 1);
+  const [autoPlayNext, setAutoPlayNext] = useState(carryOver?.autoPlayNext ?? false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLooping, setIsLooping] = useState(false);
-  const isLoopingRef = useRef(false);
-  const [subtitlesEnabled, setSubtitlesEnabled] = useState(false);
+  const [subtitlesEnabled, setSubtitlesEnabled] = useState(
+    carryOver?.subtitlesEnabled ?? false
+  );
   const [duration, setDuration] = useState(0);
-  const durationRef = useRef(0);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
+  const [viewport, setViewport] = useState<{ width: number; height: number } | null>(null);
 
   // Data state
-  const [video, setVideo] = useState<VideoType | null>(null);
+  const { video, playback, authorChannelUrl, loading, error, load } =
+    useVideoDetail(videoId);
+  const playbackUrl = playback?.url ?? '';
   const [comments, setComments] = useState<Comment[]>([]);
   const [commentsLoaded, setCommentsLoaded] = useState(false);
   const [commentsLoading, setCommentsLoading] = useState(false);
-  const [playbackUrl, setPlaybackUrl] = useState<string>('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [progress, setProgress] = useState(0);
   const [rating, setRating] = useState<number | null>(null);
-  const [authorChannelUrl, setAuthorChannelUrl] = useState<string | null>(null);
   const [videoResolution, setVideoResolution] = useState<string | null>(null);
 
   // Description + tags state
@@ -291,24 +163,37 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
   const [tagInput, setTagInput] = useState('');
   const [localTags, setLocalTags] = useState<string[]>([]);
 
-  // Refs
-  const mountedRef = useRef(false);
-  const lastPlaybackTickAtRef = useRef(0);
-  const viewInFlightRef = useRef(false);
-  const lastViewWriteAtRef = useRef(0);
-  const latestProgressRef = useRef(0);
-  const pendingProgressRef = useRef<number | null>(null);
-  const progressInFlightRef = useRef(false);
-  const lastProgressWriteAtRef = useRef(0);
-  const ratingInFlightRef = useRef(false);
-  const pendingRatingRef = useRef<number | null>(null);
   const videoRef = useRef<VideoRef>(null);
-  const currentTimeRef = useRef(0);
-
-  // Refs to avoid stale closures in callbacks
-  const upNextVideosRef = useRef<VideoType[]>([]);
-  const autoPlayNextRef = useRef(autoPlayNext);
-  const onVideoPressRef = useRef(onVideoPress);
+  const nextAfterFullscreenRef = useRef<string | null>(null);
+  const [clock] = useState(createPlaybackClock);
+  const [progressWriter] = useState(() =>
+    createProgressWriter(seconds => putVideoProgress(videoId, seconds))
+  );
+  const [countView] = useState(() => createViewCounter(() => postVideoView(videoId)));
+  const [ratingWriter] = useState(() =>
+    createLatestValueWriter<number | null>({
+      initial: null,
+      write: async value => {
+        if (value != null) await postVideoRate(videoId, value);
+      },
+      onChange: setRating,
+      onError: e =>
+        showError((e as { message?: string }).message ?? 'Failed to save rating'),
+    })
+  );
+  const [tagsWriter] = useState(() =>
+    createLatestValueWriter<string[]>({
+      initial: [],
+      write: tags => putVideo(videoId, { tags }),
+      onChange: setLocalTags,
+      onSaved: () => {
+        queryClient.invalidateQueries({ queryKey: videoQueryKeys.all });
+        show('Tags updated.');
+      },
+      onError: e =>
+        showError((e as { message?: string }).message ?? 'Failed to update tags'),
+    })
+  );
 
   const { data: collections = [] } = useQuery({
     queryKey: collectionQueryKeys.all,
@@ -321,7 +206,22 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
     queryKey: settingsQueryKeys.settings,
     queryFn: () => SettingsRepository.getSettings(),
   });
-  const autoPlay = Boolean(settings?.autoPlayVideo);
+  const {
+    isPaused,
+    playerPaused,
+    suspended,
+    isBuffering,
+    isPlayingRef,
+    endedRef,
+    setIsPaused,
+    handleNativePlayingChange,
+    handleBuffer,
+    handleEnded,
+    resetNativeState,
+  } = usePlaybackState({
+    autoStart: carryOver?.autoPlay ?? false,
+    defaultAutoPlay: settings == null ? undefined : Boolean(settings.defaultAutoPlay),
+  });
   const availableTags: string[] = useMemo(
     () => (Array.isArray(settings?.tags) ? settings.tags : []),
     [settings]
@@ -333,14 +233,9 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
     select: list => (Array.isArray(list) ? list : []),
   });
   const upNextVideos = useMemo(
-    () => allVideos.filter(v => v.id !== videoId).slice(0, 10),
+    () => getUpNextVideos(allVideos, videoId),
     [allVideos, videoId]
   );
-
-  // Keep refs in sync
-  useEffect(() => { upNextVideosRef.current = upNextVideos; }, [upNextVideos]);
-  useEffect(() => { autoPlayNextRef.current = autoPlayNext; }, [autoPlayNext]);
-  useEffect(() => { onVideoPressRef.current = onVideoPress; }, [onVideoPress]);
 
   const addToCollectionMutation = useMutation({
     mutationFn: (collectionId: string) =>
@@ -356,79 +251,14 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
   });
 
   useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
+    if (video == null) return;
+    ratingWriter.reset(video.rating ?? null);
+    tagsWriter.reset(video.tags ?? []);
+  }, [video, ratingWriter, tagsWriter]);
 
   useEffect(() => {
-    setLocalTags(video?.tags ?? []);
-  }, [video?.tags]);
-
-  const loadVideo = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const v = await getVideo(videoId);
-      setVideo(v);
-      setAuthorChannelUrl(null);
-      setProgress(v.progress ?? 0);
-      setRating(v.rating ?? null);
-      latestProgressRef.current = v.progress ?? 0;
-      pendingProgressRef.current = null;
-      progressInFlightRef.current = false;
-      lastProgressWriteAtRef.current = 0;
-      lastPlaybackTickAtRef.current = 0;
-      viewInFlightRef.current = false;
-      lastViewWriteAtRef.current = 0;
-      ratingInFlightRef.current = false;
-      pendingRatingRef.current = null;
-
-      let url = getVideoPlaybackUrl(v);
-      if (!url && v.videoPath?.startsWith('cloud:')) {
-        const name = v.videoPath.replace(/^cloud:/, '').trim();
-        if (name.length > 0) {
-          try {
-            const res = await getCloudSignedUrl(name, 'video');
-            const signedUrl = getCloudSignedUrlValue(res);
-            if (signedUrl != null) {
-              url = getVideoPlaybackUrl({ ...v, signedUrl });
-            }
-          } catch {
-            // Fallback below keeps details visible when signing endpoint is unavailable.
-          }
-          if (!url) {
-            url = getCloudVideoRedirectUrl(name);
-          }
-        }
-      }
-      setPlaybackUrl(url);
-
-      if (typeof v.sourceUrl === 'string' && v.sourceUrl.trim().length > 0) {
-        try {
-          const channel = await getAuthorChannelUrl(v.sourceUrl);
-          if (
-            channel.success &&
-            typeof channel.channelUrl === 'string' &&
-            channel.channelUrl.length > 0
-          ) {
-            setAuthorChannelUrl(channel.channelUrl);
-          }
-        } catch {
-          // optional metadata enhancement
-        }
-      }
-    } catch (e) {
-      setError((e as { message?: string }).message ?? 'Failed to load video');
-    } finally {
-      setLoading(false);
-    }
-  }, [videoId]);
-
-  useEffect(() => {
-    loadVideo();
-  }, [loadVideo]);
+    if (playback != null) clock.set(playback.startSeconds);
+  }, [playback, clock]);
 
   const handleLoadComments = useCallback(async () => {
     setCommentsLoading(true);
@@ -437,244 +267,154 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
       setComments(Array.isArray(list) ? list : []);
       setCommentsLoaded(true);
     } catch {
-      // silently fail — user can retry
+      showError('Failed to load comments.');
     } finally {
       setCommentsLoading(false);
     }
-  }, [videoId]);
+  }, [videoId, showError]);
 
-  const flushProgressWrite = useCallback(
-    async function flushProgress(force: boolean = false): Promise<void> {
-      if (!canWrite) return;
-      if (progressInFlightRef.current) return;
+  // Save on pause, when leaving the screen or app, and on unmount.
+  useEffect(() => {
+    if (playerPaused) progressWriter.flush();
+  }, [playerPaused, suspended, progressWriter]);
+  useEffect(() => () => progressWriter.flush(), [progressWriter]);
 
-      const nextProgress = pendingProgressRef.current;
-      if (nextProgress == null) return;
+  const handleProgress = ({ currentTime }: OnProgressData) => {
+    if (endedRef.current) return;
+    clock.set(currentTime);
+    // Events while paused or loading are not something the user watched.
+    if (canWrite && isPlayingRef.current) progressWriter.record(currentTime);
+  };
 
-      const now = Date.now();
-      if (
-        !force &&
-        now - lastProgressWriteAtRef.current < PROGRESS_WRITE_INTERVAL_MS
-      ) {
-        return;
-      }
+  const handlePlayingChange = ({ isPlaying }: { isPlaying: boolean }) => {
+    // Visitors may not post views.
+    if (isPlaying && canWrite) countView();
+    handleNativePlayingChange(isPlaying);
+  };
 
-      progressInFlightRef.current = true;
-      pendingProgressRef.current = null;
+  const handleSeekTo = (seconds: number) => {
+    const target = Math.max(0, duration > 0 ? Math.min(seconds, duration) : seconds);
+    videoRef.current?.seek(target);
+    endedRef.current = false;
+    clock.set(target);
+    if (canWrite) progressWriter.record(target);
+  };
+  const handleSeek = (offsetSeconds: number) => handleSeekTo(clock.get() + offsetSeconds);
 
-      try {
-        const res = await putVideoProgress(videoId, nextProgress);
-        const persistedProgress = res.progress ?? nextProgress;
-        lastProgressWriteAtRef.current = Date.now();
-        latestProgressRef.current = persistedProgress;
-        if (mountedRef.current) {
-          setProgress(persistedProgress);
-        }
-      } catch {
-        pendingProgressRef.current = nextProgress;
-      } finally {
-        progressInFlightRef.current = false;
-        if (
-          force &&
-          pendingProgressRef.current != null &&
-          pendingProgressRef.current !== nextProgress
-        ) {
-          await flushProgress(true);
-        }
-      }
-    },
-    [videoId, canWrite]
-  );
+  const openUpNext = (id: string, autoPlay: boolean) => {
+    onVideoPress?.(id, { autoPlay, autoPlayNext, playbackRate, subtitlesEnabled });
+  };
+  const handleUpNextPress = (id: string) => openUpNext(id, !isPaused);
 
-  const postViewForPlaybackEvent = useCallback(async () => {
-    const now = Date.now();
-    if (viewInFlightRef.current) return;
-    if (now - lastViewWriteAtRef.current < 1000) return;
-
-    viewInFlightRef.current = true;
-    try {
-      await postVideoView(videoId);
-      lastViewWriteAtRef.current = now;
-    } catch {
-      // ignore view increment errors
-    } finally {
-      viewInFlightRef.current = false;
+  const handleVideoEnd = () => {
+    if (isLooping) return;
+    handleEnded();
+    clock.set(0);
+    if (canWrite) {
+      progressWriter.record(0);
+      progressWriter.flush();
     }
-  }, [videoId]);
-
-  const handleProgress = useCallback(
-    (seconds: number) => {
-      setProgress(seconds);
-      latestProgressRef.current = seconds;
-      if (!canWrite) return;
-
-      pendingProgressRef.current = seconds;
-      const now = Date.now();
-      if (now - lastProgressWriteAtRef.current >= PROGRESS_WRITE_INTERVAL_MS) {
-        runAsync(flushProgressWrite(false));
-      }
-    },
-    [canWrite, flushProgressWrite]
-  );
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener(
-      'change',
-      (nextState: AppStateStatus) => {
-        if (nextState !== 'active') {
-          runAsync(flushProgressWrite(true));
-        }
-      }
-    );
-
-    return () => {
-      subscription.remove();
-      runAsync(flushProgressWrite(true));
-    };
-  }, [flushProgressWrite]);
-
-  const handleVideoProgressEvent = useCallback(
-    ({ currentTime }: { currentTime: number }) => {
-      const now = Date.now();
-      const isPlaybackStartOrResume =
-        lastPlaybackTickAtRef.current === 0 ||
-        now - lastPlaybackTickAtRef.current > VIEW_RESUME_GAP_MS;
-
-      if (isPlaybackStartOrResume) {
-        runAsync(postViewForPlaybackEvent());
-      }
-      lastPlaybackTickAtRef.current = now;
-      currentTimeRef.current = currentTime;
-      handleProgress(currentTime);
-    },
-    [handleProgress, postViewForPlaybackEvent]
-  );
-
-  const handleSeek = useCallback((offsetSeconds: number) => {
-    const next = Math.max(0, currentTimeRef.current + offsetSeconds);
-    videoRef.current?.seek(next);
-    currentTimeRef.current = next;
-  }, []);
-
-  const handleSeekTo = useCallback((seconds: number) => {
-    videoRef.current?.seek(seconds);
-    currentTimeRef.current = seconds;
-    handleProgress(seconds);
-  }, [handleProgress]);
-
-  const handleVideoEnd = useCallback(() => {
-    if (isLoopingRef.current) return;
-    setIsPaused(true);
-    handleProgress(0);
-    pendingProgressRef.current = 0;
-    runAsync(flushProgressWrite(true));
-    if (autoPlayNextRef.current) {
-      const next = upNextVideosRef.current[0];
-      if (next) {
-        onVideoPressRef.current?.(next.id);
-      }
+    const next = upNextVideos[0];
+    if (!autoPlayNext || next == null) return;
+    if (isFullscreen) {
+      // The native fullscreen dialog outlives the player view, so close it first.
+      nextAfterFullscreenRef.current = next.id;
+      videoRef.current?.dismissFullscreenPlayer();
+    } else {
+      openUpNext(next.id, true);
     }
-  }, [handleProgress, flushProgressWrite]);
+  };
 
-  useEffect(() => {
-    setIsPaused(!autoPlay);
-  }, [autoPlay]);
+  const handleFullscreenDismissed = () => {
+    setIsFullscreen(false);
+    const next = nextAfterFullscreenRef.current;
+    nextAfterFullscreenRef.current = null;
+    if (next != null) openUpNext(next, true);
+  };
 
-  useEffect(() => {
-    isLoopingRef.current = isLooping;
-  }, [isLooping]);
+  const handlePlaybackError = ({ error: details }: OnVideoErrorData) => {
+    resetNativeState();
+    setPlaybackError(details.errorString ?? '');
+    if (isFullscreen) videoRef.current?.dismissFullscreenPlayer();
+  };
 
-  const handleTogglePlay = useCallback(() => {
-    setIsPaused(p => !p);
-  }, []);
+  /** Reloads the video too: a signed URL may have expired. */
+  const handleRetryPlayback = async () => {
+    const result = await load(clock.get());
+    if (result === 'loaded') {
+      resetNativeState();
+      setPlaybackError(null);
+    } else if (result === 'failed') {
+      showError('Could not reload the video.');
+    }
+  };
 
-  const handleToggleFullscreen = useCallback(() => {
+  const handleTogglePlay = () => {
+    if (playbackError != null) {
+      setIsPaused(false);
+      if (!loading) runAsync(handleRetryPlayback());
+      return;
+    }
+    // The native player stays at the end until it is told to seek.
+    if (isPaused && endedRef.current) handleSeekTo(0);
+    setIsPaused(!isPaused);
+  };
+
+  const handleToggleFullscreen = () => {
     if (isFullscreen) {
       videoRef.current?.dismissFullscreenPlayer();
     } else {
       videoRef.current?.presentFullscreenPlayer();
     }
-  }, [isFullscreen]);
+  };
 
-  const handleLoad = useCallback((data: OnLoadData) => {
-    const dur = data.duration;
-    setDuration(dur);
-    durationRef.current = dur;
+  const handleLoad = (data: OnLoadData) => {
+    setDuration(data.duration);
     const { height: h } = data.naturalSize;
     if (h > 0) {
       setVideoResolution(resolveFromHeight(h));
     }
-    const savedProgress = latestProgressRef.current;
-    if (savedProgress > 0) {
-      videoRef.current?.seek(savedProgress);
-    }
-  }, []);
+  };
 
-  const handleOpenAuthorChannel = useCallback(async () => {
-    if (!authorChannelUrl) return;
+  const openExternalUrl = async (url: string | null | undefined, failure: string) => {
     try {
-      const canOpen = await Linking.canOpenURL(authorChannelUrl);
-      if (!canOpen) {
-        showError('Could not open author channel URL.');
-        return;
-      }
-      await Linking.openURL(authorChannelUrl);
-    } catch {
-      showError('Could not open author channel URL.');
-    }
-  }, [authorChannelUrl, showError]);
-
-  const handleOpenSourceUrl = useCallback(async () => {
-    const url = video?.sourceUrl;
-    if (!url) return;
-    try {
+      if (!isHttpUrl(url)) throw new Error('Unsupported URL');
       await Linking.openURL(url);
     } catch {
-      showError('Could not open source URL.');
+      showError(failure);
     }
-  }, [video?.sourceUrl, showError]);
+  };
 
-  const handleOpenDownload = useCallback(async () => {
-    if (!video) return;
-    const url = playbackUrl || video.sourceUrl;
-    if (!url) return;
-    try {
-      await Linking.openURL(url);
-    } catch {
-      showError('Could not open download URL.');
-    }
-  }, [video, playbackUrl, showError]);
+  // Playback URLs are LAN-only or signed, so only the source URL is ever shared.
+  const sourceUrl = isHttpUrl(video?.sourceUrl) ? video.sourceUrl : null;
 
-  const handleShare = useCallback(async () => {
+  const handleShare = async () => {
     if (!video) return;
     try {
-      await Share.share({
-        title: video.title,
-        message: video.sourceUrl || playbackUrl || video.title,
-      });
+      await Share.share({ title: video.title, message: sourceUrl ?? video.title });
     } catch {
       // user dismissed share sheet
     }
-  }, [video, playbackUrl]);
+  };
 
-  const handleCopyUrl = useCallback(async () => {
-    const url = playbackUrl || video?.sourceUrl || '';
-    if (!url) {
-      showError('No URL available.');
+  const handleShareSourceUrl = async () => {
+    if (sourceUrl == null) {
+      showError('No source URL available.');
       return;
     }
     try {
-      await Share.share({ message: url });
+      await Share.share({ message: sourceUrl });
     } catch {
       // user dismissed
     }
-  }, [playbackUrl, video?.sourceUrl, showError]);
+  };
 
   const handleDeleteVideo = useCallback(async () => {
     if (!video || !canWrite) return;
     setIsDeleting(true);
     try {
       await deleteVideo(video.id);
+      progressWriter.stop();
       queryClient.invalidateQueries({ queryKey: videoQueryKeys.all });
       setDeleteModalVisible(false);
       onBack();
@@ -683,82 +423,49 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
     } finally {
       setIsDeleting(false);
     }
-  }, [video, canWrite, queryClient, onBack, showError]);
+  }, [video, canWrite, queryClient, onBack, showError, progressWriter]);
 
-  const handleTagsUpdate = useCallback(
-    async (newTags: string[]) => {
-      if (!video || !canWrite) return;
-      const prevTags = localTags;
-      setLocalTags(newTags);
-      try {
-        await putVideo(video.id, { tags: newTags });
-        queryClient.invalidateQueries({ queryKey: videoQueryKeys.detail(video.id) });
-        show('Tags updated.');
-      } catch (e) {
-        setLocalTags(prevTags);
-        showError((e as { message?: string }).message ?? 'Failed to update tags');
-      }
-    },
-    [video, canWrite, localTags, queryClient, show, showError]
-  );
+  const handleAddTag = (tag: string) => {
+    const trimmed = tag.trim();
+    const tags = tagsWriter.current();
+    if (!canWrite || !trimmed || tags.includes(trimmed)) return;
+    tagsWriter.submit([...tags, trimmed]);
+    setTagInput('');
+  };
 
-  const handleAddTag = useCallback(
-    (tag: string) => {
-      const trimmed = tag.trim();
-      if (!trimmed || localTags.includes(trimmed)) return;
-      const newTags = [...localTags, trimmed];
-      runAsync(handleTagsUpdate(newTags));
-      setTagInput('');
-    },
-    [localTags, handleTagsUpdate]
-  );
+  const handleRemoveTag = (tag: string) => {
+    if (!canWrite) return;
+    tagsWriter.submit(tagsWriter.current().filter(existing => existing !== tag));
+  };
 
-  const handleRemoveTag = useCallback(
-    (tag: string) => {
-      const newTags = localTags.filter(existing => existing !== tag);
-      runAsync(handleTagsUpdate(newTags));
-    },
-    [localTags, handleTagsUpdate]
-  );
+  const confirmRemoveTag = (tag: string) => {
+    Alert.alert('Remove tag?', tag, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => handleRemoveTag(tag) },
+    ]);
+  };
 
-  const handleRate = useCallback(
-    async function submitLatestRating(value: number) {
-      if (!canWrite) return;
-
-      pendingRatingRef.current = value;
-      if (ratingInFlightRef.current) return;
-
-      ratingInFlightRef.current = true;
-      try {
-        while (pendingRatingRef.current != null) {
-          const nextRating = pendingRatingRef.current;
-          pendingRatingRef.current = null;
-          setRating(nextRating);
-          try {
-            const res = await postVideoRate(videoId, nextRating);
-            if (mountedRef.current) {
-              setRating(res.video?.rating ?? nextRating);
-            }
-          } catch {
-            // keep optimistic value and allow next queued rating
-          }
-        }
-      } finally {
-        ratingInFlightRef.current = false;
-      }
-    },
-    [videoId, canWrite]
-  );
-
+  const subtitles = video?.subtitles;
   const textTracks = useMemo((): TextTracks => {
-    const hostBase = getRuntimeHostBase();
-    return (video?.subtitles?.map(sub => ({
+    return (subtitles?.map(sub => ({
       title: sub.language,
       language: sub.language,
       type: sub.filename.endsWith('.vtt') ? TextTrackType.VTT : TextTrackType.SUBRIP,
-      uri: `${hostBase}${sub.path.startsWith('/') ? '' : '/'}${sub.path}`,
+      uri: toAbsoluteUrl(sub.path),
     })) ?? []) as TextTracks;
-  }, [video]);
+  }, [subtitles]);
+
+  // Must stay stable during playback: a changed source restarts the native player.
+  // Starting at the saved position natively avoids a seek after loading, which
+  // would first report (and save) position 0.
+  const videoSource = useMemo(
+    () => ({
+      uri: playback?.url,
+      startPosition: Math.floor((playback?.startSeconds ?? 0) * 1000),
+      textTracks: textTracks.length > 0 ? textTracks : undefined,
+    }),
+    [playback, textTracks]
+  );
 
   const selectedTextTrack = useMemo(
     () =>
@@ -779,8 +486,17 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
   );
 
   const formattedPublishDate = useMemo(
-    () => formatPublishDate(video?.date),
+    () => formatDate(video?.date),
     [video]
+  );
+  const formattedAddedDate = formatDate(video?.addedAt);
+
+  const playerSizeStyle = useMemo(
+    () =>
+      viewport == null
+        ? null
+        : { height: getPlayerHeight(viewport), aspectRatio: undefined },
+    [viewport]
   );
 
   if (loading && !video) {
@@ -796,9 +512,14 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
     return (
       <View style={styles.centered}>
         <Text style={styles.errorText}>{error}</Text>
-        <TouchableOpacity style={styles.backButton} onPress={onBack}>
-          <Text style={styles.backButtonText}>{t('actionBack')}</Text>
-        </TouchableOpacity>
+        <View style={styles.errorActions}>
+          <TouchableOpacity style={styles.backButton} onPress={() => runAsync(load())}>
+            <Text style={styles.backButtonText}>{t('actionRetry')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.backButton} onPress={onBack}>
+            <Text style={styles.backButtonText}>{t('actionBack')}</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
@@ -809,86 +530,158 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
     typeof video.description === 'string' && video.description.trim().length > 0;
 
   const playerAndMeta = (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={styles.scrollContent}
+      onLayout={e => {
+        const { width: w, height: h } = e.nativeEvent.layout;
+        setViewport({ width: w, height: h });
+      }}
+    >
       {/* ── 1. Video player ── */}
       {playbackUrl ? (
         <>
-          <View style={styles.videoContainer}>
+          <View style={[styles.videoContainer, playerSizeStyle]}>
             <Video
+              key={playback?.id}
               ref={videoRef}
-              source={{ uri: playbackUrl, textTracks: textTracks.length > 0 ? textTracks : undefined }}
+              source={videoSource}
               style={styles.video}
-              paused={isPaused}
+              paused={playerPaused}
               rate={playbackRate}
               repeat={isLooping}
+              // Fullscreen shows only the native view, so it needs native controls.
+              controls={isFullscreen}
               selectedTextTrack={selectedTextTrack}
               onLoad={handleLoad}
-              onProgress={handleVideoProgressEvent}
+              onProgress={handleProgress}
+              onPlaybackStateChanged={handlePlayingChange}
+              onBuffer={({ isBuffering: buffering }) => handleBuffer(buffering)}
+              onError={handlePlaybackError}
               onEnd={handleVideoEnd}
               onFullscreenPlayerDidPresent={() => setIsFullscreen(true)}
-              onFullscreenPlayerDidDismiss={() => setIsFullscreen(false)}
+              onFullscreenPlayerDidDismiss={handleFullscreenDismissed}
             />
-            <Pressable style={StyleSheet.absoluteFillObject} onPress={handleTogglePlay} />
-            {isPaused && (
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={handleTogglePlay}
+              importantForAccessibility="no"
+            />
+            {playbackError != null ? (
+              <View style={styles.playbackError}>
+                <Text style={styles.playbackErrorText}>This video could not be played.</Text>
+                {playbackError !== '' && (
+                  <Text style={styles.playbackErrorDetail} numberOfLines={2}>
+                    {playbackError}
+                  </Text>
+                )}
+                <TouchableOpacity
+                  style={styles.backButton}
+                  onPress={() => runAsync(handleRetryPlayback())}
+                  disabled={loading}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.backButtonText}>
+                    {loading ? t('loading') : t('actionRetry')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : isPaused ? (
               <View style={styles.pauseIndicator} pointerEvents="none">
                 <MaterialIcons name="play-arrow" size={72} color="rgba(255,255,255,0.7)" />
               </View>
-            )}
+            ) : isBuffering ? (
+              <View style={styles.pauseIndicator} pointerEvents="none">
+                <ActivityIndicator size="large" color="#fff" accessibilityLabel="Buffering" />
+              </View>
+            ) : null}
           </View>
 
           {/* ── 2. Progress bar + inline toggles ── */}
           <View style={styles.controlsBar}>
             <View style={styles.progressControlRow}>
-              <Pressable style={({ pressed }) => [styles.controlBtn, pressed && styles.controlBtnPressed]} onPress={handleTogglePlay}>
-                <MaterialIcons name={isPaused ? 'play-arrow' : 'pause'} size={24} color="#fff" />
-              </Pressable>
+              <ControlButton
+                icon={isPaused ? 'play-arrow' : 'pause'}
+                label={isPaused ? 'Play' : 'Pause'}
+                onPress={handleTogglePlay}
+              />
               <View style={styles.progressSliderWrap}>
-                <ProgressSlider
-                  currentTime={progress}
-                  duration={duration}
-                  onSeekTo={handleSeekTo}
-                />
+                <ProgressSlider clock={clock} duration={duration} onSeekTo={handleSeekTo} />
               </View>
               {textTracks.length > 0 && (
-                <Pressable style={({ pressed }) => [styles.controlBtn, pressed && styles.controlBtnPressed]} onPress={() => setSubtitlesEnabled(e => !e)}>
-                  <MaterialIcons name="subtitles" size={24} color={subtitlesEnabled ? '#0a7ea4' : '#fff'} />
-                </Pressable>
+                <ControlButton
+                  icon="subtitles"
+                  label="Subtitles"
+                  active={subtitlesEnabled}
+                  onPress={() => setSubtitlesEnabled(e => !e)}
+                />
               )}
-              <Pressable style={({ pressed }) => [styles.controlBtn, pressed && styles.controlBtnPressed]} onPress={() => setIsLooping(l => !l)}>
-                <MaterialIcons name="repeat" size={24} color={isLooping ? '#0a7ea4' : '#fff'} />
-              </Pressable>
-              <Pressable style={({ pressed }) => [styles.controlBtn, pressed && styles.controlBtnPressed]} onPress={handleToggleFullscreen}>
-                <MaterialIcons name={isFullscreen ? 'fullscreen-exit' : 'fullscreen'} size={24} color="#fff" />
-              </Pressable>
+              <ControlButton
+                icon="repeat"
+                label="Loop"
+                active={isLooping}
+                onPress={() => setIsLooping(l => !l)}
+              />
+              <ControlButton
+                icon={isFullscreen ? 'fullscreen-exit' : 'fullscreen'}
+                label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                onPress={handleToggleFullscreen}
+              />
             </View>
             <View style={styles.seekBar}>
-              <Pressable style={({ pressed }) => [styles.seekBtn, pressed && styles.controlBtnPressed]} onPress={() => handleSeek(-600)}>
-                <MaterialIcons name="keyboard-double-arrow-left" size={28} color="#fff" />
-              </Pressable>
-              <Pressable style={({ pressed }) => [styles.seekBtn, pressed && styles.controlBtnPressed]} onPress={() => handleSeek(-60)}>
-                <MaterialIcons name="fast-rewind" size={28} color="#fff" />
-              </Pressable>
-              <Pressable style={({ pressed }) => [styles.seekBtn, pressed && styles.controlBtnPressed]} onPress={() => handleSeek(-10)}>
-                <MaterialIcons name="replay-10" size={28} color="#fff" />
-              </Pressable>
-              <Pressable style={({ pressed }) => [styles.seekBtn, pressed && styles.controlBtnPressed]} onPress={() => handleSeek(10)}>
-                <MaterialIcons name="forward-10" size={28} color="#fff" />
-              </Pressable>
-              <Pressable style={({ pressed }) => [styles.seekBtn, pressed && styles.controlBtnPressed]} onPress={() => handleSeek(60)}>
-                <MaterialIcons name="fast-forward" size={28} color="#fff" />
-              </Pressable>
-              <Pressable style={({ pressed }) => [styles.seekBtn, pressed && styles.controlBtnPressed]} onPress={() => handleSeek(600)}>
-                <MaterialIcons name="keyboard-double-arrow-right" size={28} color="#fff" />
-              </Pressable>
-              <Pressable style={({ pressed }) => [styles.seekBtn, pressed && styles.controlBtnPressed]} onPress={() => setSpeedModalVisible(true)}>
-                <Text style={styles.speedBtnText}>{playbackRate === 1 ? '1×' : `${playbackRate}×`}</Text>
-              </Pressable>
+              <ControlButton
+                variant="seek"
+                icon="keyboard-double-arrow-left"
+                label="Back 10 minutes"
+                onPress={() => handleSeek(-600)}
+              />
+              <ControlButton
+                variant="seek"
+                icon="fast-rewind"
+                label="Back 1 minute"
+                onPress={() => handleSeek(-60)}
+              />
+              <ControlButton
+                variant="seek"
+                icon="replay-10"
+                label="Back 10 seconds"
+                onPress={() => handleSeek(-10)}
+              />
+              <ControlButton
+                variant="seek"
+                icon="forward-10"
+                label="Forward 10 seconds"
+                onPress={() => handleSeek(10)}
+              />
+              <ControlButton
+                variant="seek"
+                icon="fast-forward"
+                label="Forward 1 minute"
+                onPress={() => handleSeek(60)}
+              />
+              <ControlButton
+                variant="seek"
+                icon="keyboard-double-arrow-right"
+                label="Forward 10 minutes"
+                onPress={() => handleSeek(600)}
+              />
+              <ControlButton
+                variant="seek"
+                label={`Playback speed, ${playbackRate}×`}
+                onPress={() => setSpeedModalVisible(true)}
+              >
+                <Text style={styles.speedBtnText}>{`${playbackRate}×`}</Text>
+              </ControlButton>
             </View>
           </View>
         </>
       ) : (
-        <View style={[styles.videoContainer, styles.videoPlaceholder]}>
-          <Text style={styles.placeholderText}>No playback URL</Text>
+        <View style={[styles.videoContainer, styles.videoPlaceholder, playerSizeStyle]}>
+          {loading ? (
+            <ActivityIndicator size="large" />
+          ) : (
+            <Text style={styles.placeholderText}>No playback URL</Text>
+          )}
         </View>
       )}
 
@@ -902,6 +695,9 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
           onPress={() => titleClamped && setTitleExpanded(e => !e)}
           activeOpacity={titleClamped ? 0.6 : 1}
           disabled={!titleClamped}
+          accessibilityRole={titleClamped ? 'button' : undefined}
+          accessibilityState={titleClamped ? { expanded: titleExpanded } : undefined}
+          accessibilityLabel={video.title}
         >
           <View style={styles.titleTextWrap}>
             <Text
@@ -932,13 +728,29 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
         </TouchableOpacity>
 
         <View style={styles.ratingRow}>
-          <View style={styles.starsRow}>
+          <View
+            style={styles.starsRow}
+            accessible={!canWrite}
+            accessibilityLabel={
+              canWrite
+                ? undefined
+                : rating == null ? 'Not rated' : `Rated ${rating} of 5 stars`
+            }
+          >
             {[1, 2, 3, 4, 5].map(n => {
               const filled = rating != null && n <= rating;
               const iconColor = filled ? '#f5c518' : '#666';
               const iconName = filled ? 'star' : 'star-border';
               return canWrite ? (
-                <TouchableOpacity key={n} onPress={() => handleRate(n)} style={styles.starButton}>
+                <TouchableOpacity
+                  key={n}
+                  onPress={() => ratingWriter.submit(n)}
+                  style={styles.starButton}
+                  hitSlop={STAR_HIT_SLOP}
+                  accessibilityRole="button"
+                  accessibilityLabel={n === 1 ? 'Rate 1 star' : `Rate ${n} stars`}
+                  accessibilityState={{ selected: rating === n }}
+                >
                   <MaterialIcons name={iconName} size={22} color={iconColor} />
                 </TouchableOpacity>
               ) : (
@@ -966,8 +778,10 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
         <TouchableOpacity
           style={styles.tagsSection}
           onPress={() => setTagsModalVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Edit tags"
         >
-          <MaterialIcons name="local-offer" size={15} color="#888" style={{ marginRight: 4 }} />
+          <MaterialIcons name="local-offer" size={15} color="#888" style={styles.tagsIcon} />
           {localTags.length === 0 ? (
             <Text style={styles.tagsPlaceholder}>Tags</Text>
           ) : (
@@ -975,7 +789,12 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
               {localTags.map(tag => (
                 <View key={tag} style={styles.tagChip}>
                   <Text style={styles.tagChipText}>{tag}</Text>
-                  <TouchableOpacity onPress={() => handleRemoveTag(tag)} hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}>
+                  <TouchableOpacity
+                    onPress={() => confirmRemoveTag(tag)}
+                    hitSlop={TAG_REMOVE_HIT_SLOP}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove tag ${tag}`}
+                  >
                     <MaterialIcons name="close" size={12} color="#aaa" />
                   </TouchableOpacity>
                 </View>
@@ -987,7 +806,7 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
       )}
       {!canWrite && localTags.length > 0 && (
         <View style={styles.tagsSection}>
-          <MaterialIcons name="local-offer" size={15} color="#888" style={{ marginRight: 4 }} />
+          <MaterialIcons name="local-offer" size={15} color="#888" style={styles.tagsIcon} />
           <View style={styles.tagsChips}>
             {localTags.map(tag => (
               <View key={tag} style={styles.tagChip}>
@@ -1003,17 +822,11 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
         <TouchableOpacity
           style={styles.authorBlock}
           onPress={() => {
-            if (authorChannelUrl) {
-              runAsync(handleOpenAuthorChannel());
-            } else if (onAuthorPress != null && video.author != null) {
-              onAuthorPress(video.author);
-            }
+            if (video.author != null) onAuthorPress?.(video.author);
           }}
           activeOpacity={0.7}
-          disabled={
-            video.author == null ||
-            (authorChannelUrl == null && onAuthorPress == null)
-          }
+          disabled={video.author == null || onAuthorPress == null}
+          accessibilityRole="button"
         >
           <View style={styles.avatar}>
             {authorAvatarUrl ? (
@@ -1037,13 +850,17 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
         <View style={styles.actionButtons}>
           <TouchableOpacity
             style={styles.iconActionBtn}
-            onPress={() => runAsync(handleCopyUrl())}
-            accessibilityLabel="Copy URL"
+            hitSlop={ACTION_HIT_SLOP}
+            accessibilityRole="button"
+            onPress={() => runAsync(handleShareSourceUrl())}
+            accessibilityLabel="Share source URL"
           >
-            <MaterialIcons name="content-copy" size={18} color="#aaa" />
+            <MaterialIcons name="link" size={18} color="#aaa" />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.iconActionBtn}
+            hitSlop={ACTION_HIT_SLOP}
+            accessibilityRole="button"
             onPress={() => runAsync(handleShare())}
             accessibilityLabel="Share"
           >
@@ -1052,6 +869,8 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
           {canWrite && (
             <TouchableOpacity
               style={styles.iconActionBtn}
+              hitSlop={ACTION_HIT_SLOP}
+              accessibilityRole="button"
               onPress={() => setAddToCollectionModalVisible(true)}
               accessibilityLabel="Add to collection"
             >
@@ -1061,6 +880,8 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
           {canWrite && (
             <TouchableOpacity
               style={[styles.iconActionBtn, styles.iconActionBtnDanger]}
+              hitSlop={ACTION_HIT_SLOP}
+              accessibilityRole="button"
               onPress={() => setDeleteModalVisible(true)}
               accessibilityLabel="Delete"
             >
@@ -1112,14 +933,39 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
 
       {/* ── 8. Compact metadata bar ── */}
       <View style={styles.metadataBar}>
-        {video.sourceUrl != null && (
-          <TouchableOpacity style={styles.metaItem} onPress={() => runAsync(handleOpenSourceUrl())}>
+        {sourceUrl != null && (
+          <TouchableOpacity
+            style={styles.metaItem}
+            onPress={() =>
+              runAsync(openExternalUrl(sourceUrl, 'Could not open source URL.'))
+            }
+          >
             <MaterialIcons name="link" size={14} color="#0a7ea4" />
             <Text style={styles.metaItemLink}>Original Link</Text>
           </TouchableOpacity>
         )}
-        {(playbackUrl || video.sourceUrl) && (
-          <TouchableOpacity style={styles.metaItem} onPress={() => runAsync(handleOpenDownload())}>
+        {isHttpUrl(authorChannelUrl) && (
+          <TouchableOpacity
+            style={styles.metaItem}
+            onPress={() =>
+              runAsync(
+                openExternalUrl(authorChannelUrl, 'Could not open author channel URL.')
+              )
+            }
+          >
+            <MaterialIcons name="person" size={14} color="#0a7ea4" />
+            <Text style={styles.metaItemLink}>Author Channel</Text>
+          </TouchableOpacity>
+        )}
+        {(playbackUrl || sourceUrl) && (
+          <TouchableOpacity
+            style={styles.metaItem}
+            onPress={() =>
+              runAsync(
+                openExternalUrl(playbackUrl || sourceUrl, 'Could not open download URL.')
+              )
+            }
+          >
             <MaterialIcons name="download" size={14} color="#0a7ea4" />
             <Text style={styles.metaItemLink}>Download</Text>
           </TouchableOpacity>
@@ -1130,12 +976,10 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
             <Text style={styles.metaItemText}>{sourceLabel(video.source)}</Text>
           </View>
         )}
-        {video.addedAt != null && (
+        {formattedAddedDate != null && (
           <View style={styles.metaItem}>
             <MaterialIcons name="calendar-today" size={14} color="#888" />
-            <Text style={styles.metaItemText}>
-              {new Date(video.addedAt).toISOString().split('T')[0]}
-            </Text>
+            <Text style={styles.metaItemText}>{formattedAddedDate}</Text>
           </View>
         )}
         {videoResolution != null && (
@@ -1185,56 +1029,13 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
       {/* ── 10. Up next (inline) ── */}
       {!isTabletLandscape && (
         <View style={styles.upNextInline}>
-          <View style={styles.upNextHeader}>
-            <Text style={styles.upNextTitle}>Up Next</Text>
-            <View style={styles.upNextAutoPlayRow}>
-              <Text style={styles.upNextAutoPlayLabel}>Auto-play Next</Text>
-              <Switch
-                value={autoPlayNext}
-                onValueChange={setAutoPlayNext}
-                trackColor={{ false: '#444', true: '#0a7ea4' }}
-                thumbColor="#fff"
-              />
-            </View>
-          </View>
+          <UpNextHeader autoPlayNext={autoPlayNext} onChangeAutoPlayNext={setAutoPlayNext} />
           {upNextVideos.length === 0 ? (
-            <Text style={styles.upNextEmpty}>No videos.</Text>
+            <UpNextEmpty />
           ) : (
-            upNextVideos.map(item => {
-              const thumb = getThumbnailUrl(item);
-              return (
-                <TouchableOpacity
-                  key={item.id}
-                  style={styles.upNextItem}
-                  onPress={() => onVideoPress?.(item.id)}
-                  activeOpacity={0.7}
-                >
-                  <View style={styles.upNextThumbWrap}>
-                    {thumb ? (
-                      <Image source={{ uri: thumb }} style={styles.upNextThumb} resizeMode="cover" />
-                    ) : (
-                      <View style={[styles.upNextThumb, styles.upNextThumbPlaceholder]} />
-                    )}
-                    {item.duration != null && (
-                      <View style={styles.upNextDurationBadge}>
-                        <Text style={styles.upNextDurationText}>{formatDuration(item.duration)}</Text>
-                      </View>
-                    )}
-                  </View>
-                  <View style={styles.upNextInfo}>
-                    <Text style={styles.upNextItemTitle} numberOfLines={2}>{item.title}</Text>
-                    {item.author != null && (
-                      <Text style={styles.upNextItemAuthor} numberOfLines={1}>{item.author}</Text>
-                    )}
-                    <Text style={styles.upNextItemMeta}>
-                      {[item.date, item.viewCount != null ? `${item.viewCount} views` : null]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            })
+            upNextVideos.map(item => (
+              <UpNextItem key={item.id} item={item} onPress={handleUpNextPress} />
+            ))
           )}
         </View>
       )}
@@ -1243,56 +1044,12 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
 
   const upNextSidebar = (
     <View style={styles.upNextSidebar}>
-      <View style={styles.upNextHeader}>
-        <Text style={styles.upNextTitle}>Up Next</Text>
-        <View style={styles.upNextAutoPlayRow}>
-          <Text style={styles.upNextAutoPlayLabel}>Auto-play Next</Text>
-          <Switch
-            value={autoPlayNext}
-            onValueChange={setAutoPlayNext}
-            trackColor={{ false: '#444', true: '#0a7ea4' }}
-            thumbColor="#fff"
-          />
-        </View>
-      </View>
+      <UpNextHeader autoPlayNext={autoPlayNext} onChangeAutoPlayNext={setAutoPlayNext} />
       <FlatList
         data={upNextVideos}
         keyExtractor={item => item.id}
-        renderItem={({ item }) => {
-          const thumb = getThumbnailUrl(item);
-          return (
-            <TouchableOpacity
-              style={styles.upNextItem}
-              onPress={() => onVideoPress?.(item.id)}
-              activeOpacity={0.7}
-            >
-              <View style={styles.upNextThumbWrap}>
-                {thumb ? (
-                  <Image source={{ uri: thumb }} style={styles.upNextThumb} resizeMode="cover" />
-                ) : (
-                  <View style={[styles.upNextThumb, styles.upNextThumbPlaceholder]} />
-                )}
-                {item.duration != null && (
-                  <View style={styles.upNextDurationBadge}>
-                    <Text style={styles.upNextDurationText}>{formatDuration(item.duration)}</Text>
-                  </View>
-                )}
-              </View>
-              <View style={styles.upNextInfo}>
-                <Text style={styles.upNextItemTitle} numberOfLines={2}>{item.title}</Text>
-                {item.author != null && (
-                  <Text style={styles.upNextItemAuthor} numberOfLines={1}>{item.author}</Text>
-                )}
-                <Text style={styles.upNextItemMeta}>
-                  {[item.date, item.viewCount != null ? `${item.viewCount} views` : null]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          );
-        }}
-        ListEmptyComponent={<Text style={styles.upNextEmpty}>No videos.</Text>}
+        renderItem={({ item }) => <UpNextItem item={item} onPress={handleUpNextPress} />}
+        ListEmptyComponent={UpNextEmpty}
       />
     </View>
   );
@@ -1316,13 +1073,19 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
         onRequestClose={() => setAddToCollectionModalVisible(false)}
       >
         <Pressable
+          accessible={false}
           style={styles.modalOverlay}
           onPress={() => setAddToCollectionModalVisible(false)}
         >
-          <Pressable style={styles.modalBox} onPress={e => e.stopPropagation()}>
+          <Pressable accessible={false} style={styles.modalBox} onPress={e => e.stopPropagation()}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{t('modalAddToCollection')}</Text>
-              <TouchableOpacity onPress={() => setAddToCollectionModalVisible(false)}>
+              <TouchableOpacity
+                onPress={() => setAddToCollectionModalVisible(false)}
+                hitSlop={CLOSE_HIT_SLOP}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+              >
                 <MaterialIcons name="close" size={22} color="#aaa" />
               </TouchableOpacity>
             </View>
@@ -1363,14 +1126,16 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
         animationType="fade"
         onRequestClose={() => setSpeedModalVisible(false)}
       >
-        <Pressable style={styles.speedOverlay} onPress={() => setSpeedModalVisible(false)}>
-          <Pressable style={styles.speedModal} onPress={e => e.stopPropagation()}>
+        <Pressable accessible={false} style={styles.speedOverlay} onPress={() => setSpeedModalVisible(false)}>
+          <Pressable accessible={false} style={styles.speedModal} onPress={e => e.stopPropagation()}>
             <Text style={styles.speedModalTitle}>{t('modalPlaybackSpeed')}</Text>
             {[0.5, 0.75, 1, 1.25, 1.5, 2, 3].map(speed => (
               <TouchableOpacity
                 key={speed}
                 style={[styles.speedOption, playbackRate === speed && styles.speedOptionActive]}
                 onPress={() => { setPlaybackRate(speed); setSpeedModalVisible(false); }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: playbackRate === speed }}
               >
                 <Text style={[styles.speedOptionText, playbackRate === speed && styles.speedOptionTextActive]}>
                   {speed === 1 ? '1× (Normal)' : `${speed}×`}
@@ -1391,8 +1156,8 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
         animationType="fade"
         onRequestClose={() => setDeleteModalVisible(false)}
       >
-        <Pressable style={styles.deleteOverlay} onPress={() => setDeleteModalVisible(false)}>
-          <Pressable style={styles.deleteModal} onPress={e => e.stopPropagation()}>
+        <Pressable accessible={false} style={styles.deleteOverlay} onPress={() => setDeleteModalVisible(false)}>
+          <Pressable accessible={false} style={styles.deleteModal} onPress={e => e.stopPropagation()}>
             <Text style={styles.deleteModalTitle}>{t('modalDeleteVideoTitle')}</Text>
             <Text style={styles.deleteModalBody}>
               This will permanently delete "{video.title}". This action cannot be undone.
@@ -1425,11 +1190,16 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
         animationType="slide"
         onRequestClose={() => setTagsModalVisible(false)}
       >
-        <Pressable style={styles.tagsOverlay} onPress={() => setTagsModalVisible(false)}>
-          <Pressable style={styles.tagsModal} onPress={e => e.stopPropagation()}>
+        <Pressable accessible={false} style={styles.tagsOverlay} onPress={() => setTagsModalVisible(false)}>
+          <Pressable accessible={false} style={styles.tagsModal} onPress={e => e.stopPropagation()}>
             <View style={styles.tagsModalHeader}>
               <Text style={styles.tagsModalTitle}>Tags</Text>
-              <TouchableOpacity onPress={() => setTagsModalVisible(false)}>
+              <TouchableOpacity
+                onPress={() => setTagsModalVisible(false)}
+                hitSlop={CLOSE_HIT_SLOP}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+              >
                 <MaterialIcons name="close" size={22} color="#aaa" />
               </TouchableOpacity>
             </View>
@@ -1445,9 +1215,12 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
                       key={tag}
                       style={styles.tagChipRemovable}
                       onPress={() => handleRemoveTag(tag)}
+                      hitSlop={3}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove tag ${tag}`}
                     >
                       <Text style={styles.tagChipText}>{tag}</Text>
-                      <MaterialIcons name="close" size={12} color="#aaa" style={{ marginLeft: 3 }} />
+                      <MaterialIcons name="close" size={12} color="#aaa" style={styles.tagRemoveIcon} />
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -1470,6 +1243,9 @@ export function VideoDetailScreen({ videoId, onBack, onAuthorPress, onVideoPress
                 style={styles.tagsInputAddBtn}
                 onPress={() => handleAddTag(tagInput)}
                 disabled={!tagInput.trim()}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Add tag"
               >
                 <MaterialIcons name="add" size={22} color={tagInput.trim() ? '#0a7ea4' : '#555'} />
               </TouchableOpacity>
@@ -1521,6 +1297,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 16,
   },
+  errorActions: {
+    flexDirection: 'row',
+    gap: 12,
+  },
   backButton: {
     paddingVertical: 8,
     paddingHorizontal: 12,
@@ -1552,6 +1332,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  playbackError: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 24,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+  },
+  playbackErrorText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  playbackErrorDetail: {
+    color: '#aaa',
+    fontSize: 12,
+    textAlign: 'center',
+  },
   videoPlaceholder: {
     justifyContent: 'center',
     alignItems: 'center',
@@ -1571,16 +1370,6 @@ const styles = StyleSheet.create({
   progressSliderWrap: {
     flex: 1,
   },
-  controlBtn: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 18,
-  },
-  controlBtnPressed: {
-    backgroundColor: 'rgba(255,255,255,0.15)',
-  },
   seekBar: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -1588,13 +1377,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: 4,
     gap: 8,
-  },
-  seekBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   speedBtnText: {
     color: '#fff',
@@ -1644,7 +1426,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   starButton: {
-    paddingHorizontal: 1,
+    paddingHorizontal: 5,
     paddingVertical: 2,
   },
   ratingHint: {
@@ -1749,6 +1531,12 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     paddingHorizontal: 16,
     paddingVertical: 10,
+  },
+  tagsIcon: {
+    marginRight: 4,
+  },
+  tagRemoveIcon: {
+    marginLeft: 3,
   },
   tagsPlaceholder: {
     color: '#666',
@@ -1867,90 +1655,6 @@ const styles = StyleSheet.create({
     borderLeftWidth: StyleSheet.hairlineWidth,
     borderLeftColor: '#333',
     backgroundColor: '#1a1a1a',
-  },
-  upNextHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#333',
-  },
-  upNextTitle: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  upNextAutoPlayRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  upNextAutoPlayLabel: {
-    color: '#aaa',
-    fontSize: 12,
-  },
-  upNextItem: {
-    flexDirection: 'row',
-    padding: 8,
-    gap: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#2a2a2a',
-  },
-  upNextThumbWrap: {
-    width: 120,
-    aspectRatio: 16 / 9,
-    position: 'relative',
-    backgroundColor: '#000',
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  upNextThumb: {
-    width: '100%',
-    height: '100%',
-  },
-  upNextThumbPlaceholder: {
-    backgroundColor: '#2a2a2a',
-  },
-  upNextDurationBadge: {
-    position: 'absolute',
-    bottom: 4,
-    right: 4,
-    backgroundColor: 'rgba(0,0,0,0.8)',
-    borderRadius: 3,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-  },
-  upNextDurationText: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  upNextInfo: {
-    flex: 1,
-    justifyContent: 'flex-start',
-  },
-  upNextItemTitle: {
-    color: '#fff',
-    fontSize: 13,
-    fontWeight: '600',
-    marginBottom: 3,
-    lineHeight: 18,
-  },
-  upNextItemAuthor: {
-    color: '#aaa',
-    fontSize: 12,
-    marginBottom: 2,
-  },
-  upNextItemMeta: {
-    color: '#666',
-    fontSize: 11,
-  },
-  upNextEmpty: {
-    color: '#666',
-    padding: 16,
-    textAlign: 'center',
   },
   speedOverlay: {
     flex: 1,
