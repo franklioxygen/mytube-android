@@ -82,16 +82,6 @@ function isRetryableMethod(method: string | undefined): boolean {
   return RETRYABLE_METHODS.has(normalizedMethod);
 }
 
-function shouldTriggerReauth(
-  method: string | undefined,
-  appError: AppError
-): boolean {
-  if (appError.code === 'UNAUTHENTICATED') return true;
-  // 06-state-and-polling.md requires 401/403 auth-state handling for polling/read flows.
-  if (appError.code === 'FORBIDDEN' && isRetryableMethod(method)) return true;
-  return false;
-}
-
 api.interceptors.request.use(config => {
   const baseUrl = getRuntimeApiBaseUrl();
   config.baseURL = baseUrl;
@@ -167,9 +157,9 @@ api.interceptors.response.use(
       return api.request(config);
     }
 
-    if (shouldTriggerReauth(config.method, appError)) {
-      onUnauthorized?.();
-    }
+    // Not on 403: that is a valid session whose role may not use the endpoint, e.g.
+    // a visitor asking for the download history.
+    if (appError.code === 'UNAUTHENTICATED') onUnauthorized?.();
 
     return Promise.reject(appError);
   }
@@ -269,11 +259,4 @@ export function __isRetryableMethodForTests(
   method: string | undefined
 ): boolean {
   return isRetryableMethod(method);
-}
-
-export function __shouldTriggerReauthForTests(
-  method: string | undefined,
-  appError: AppError
-): boolean {
-  return shouldTriggerReauth(method, appError);
 }

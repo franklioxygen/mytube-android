@@ -169,8 +169,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (probeRef.current != null) return;
 
       if (!loginRequiredRef.current) {
-        // Either login was enabled on the backend since startup, or a single
-        // endpoint is forbidden. Ask again without leaving the current screen.
+        // Login was probably enabled on the backend since startup. Ask again
+        // without leaving the current screen.
         runProbe();
         return;
       }

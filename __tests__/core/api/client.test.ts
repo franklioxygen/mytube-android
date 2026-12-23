@@ -3,10 +3,10 @@ import type { InternalAxiosRequestConfig } from 'axios';
 import { i18n } from '../../../src/app/i18n';
 import {
   __isRetryableMethodForTests,
-  __shouldTriggerReauthForTests,
   api,
   apiGet,
   apiPost,
+  setUnauthorizedHandler,
 } from '../../../src/core/api/client';
 import {
   getRuntimeApiBaseUrl,
@@ -34,30 +34,37 @@ describe('client retryable methods', () => {
   });
 });
 
-describe('client re-auth trigger policy', () => {
-  test('triggers on 401 for any method', () => {
-    expect(
-      __shouldTriggerReauthForTests('POST', {
-        code: 'UNAUTHENTICATED',
-        message: 'auth required',
-      })
-    ).toBe(true);
+describe('unauthorized handler', () => {
+  const originalAdapter = api.defaults.adapter;
+  const onUnauthorized = jest.fn();
+
+  beforeEach(() => {
+    onUnauthorized.mockClear();
+    setUnauthorizedHandler(onUnauthorized);
+  });
+  afterEach(() => {
+    api.defaults.adapter = originalAdapter;
+    setUnauthorizedHandler(() => {});
   });
 
-  test('triggers on 403 for read methods only', () => {
-    expect(
-      __shouldTriggerReauthForTests('GET', {
-        code: 'FORBIDDEN',
-        message: 'forbidden',
-      })
-    ).toBe(true);
-
-    expect(
-      __shouldTriggerReauthForTests('POST', {
-        code: 'FORBIDDEN',
-        message: 'forbidden',
-      })
-    ).toBe(false);
+  // A visitor gets a 403 for the download history and must stay logged in.
+  test.each([
+    [401, 'UNAUTHENTICATED', 1],
+    [403, 'FORBIDDEN', 0],
+  ])('a %i (%s) calls it %i time(s), for reads and writes', async (status, code, calls) => {
+    api.defaults.adapter = async config => {
+      throw new AxiosError('Rejected', AxiosError.ERR_BAD_REQUEST, config, null, {
+        status,
+        statusText: '',
+        data: { success: false, error: 'Admin access is required.' },
+        headers: {},
+        config,
+      });
+    };
+    await expect(apiGet('/downloads/history')).rejects.toMatchObject({ code });
+    expect(onUnauthorized).toHaveBeenCalledTimes(calls);
+    await expect(apiPost('/collections', {})).rejects.toMatchObject({ code });
+    expect(onUnauthorized).toHaveBeenCalledTimes(calls * 2);
   });
 });
 

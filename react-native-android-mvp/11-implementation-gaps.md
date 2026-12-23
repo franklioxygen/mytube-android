@@ -45,8 +45,8 @@ This file tracks implementation gaps identified during the MVP audit and their r
 - Added system-color fallback behavior for `theme=system` so UI now follows server-configured theme semantics. All screens take their colours from the theme; the video area stays dark in light mode.
 
 10. Auth-state handling parity for `403` polling failures
-- Updated API client unauthorized trigger policy so `403 FORBIDDEN` on read flows (`GET`/`HEAD`/`OPTIONS`) is treated as a re-auth state.
-- Preserved write-flow behavior so visitor role `403` on write endpoints does not incorrectly force logout.
+- Only `401` ends the session. A `403` means that the role may not use the endpoint, for reads as for writes, so it stops polling but does not force logout.
+- The Downloads screen tells visitors that the history is for admins.
 - Added API client tests to lock this behavior.
 
 11. Navigation and lint stability cleanup
