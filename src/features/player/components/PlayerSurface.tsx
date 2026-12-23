@@ -71,7 +71,7 @@ export function PlayerSurface({
         {loading ? (
           <ActivityIndicator size="large" />
         ) : (
-          <Text style={styles.placeholderText}>No playback URL</Text>
+          <Text style={styles.placeholderText}>{t('player:noPlaybackUrl')}</Text>
         )}
       </View>
     );
@@ -99,7 +99,7 @@ export function PlayerSurface({
       />
       {playbackError != null ? (
         <View style={styles.error}>
-          <Text style={styles.errorText}>This video could not be played.</Text>
+          <Text style={styles.errorText}>{t('player:playbackFailed')}</Text>
           {playbackError !== '' && (
             <Text style={styles.errorDetail} numberOfLines={2}>
               {playbackError}
@@ -117,7 +117,11 @@ export function PlayerSurface({
         </View>
       ) : player.isBuffering ? (
         <View style={styles.indicator} pointerEvents="none">
-          <ActivityIndicator size="large" color="#fff" accessibilityLabel="Buffering" />
+          <ActivityIndicator
+            size="large"
+            color="#fff"
+            accessibilityLabel={t('player:buffering')}
+          />
         </View>
       ) : null}
     </View>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import type { useVideoComments } from '../hooks/useVideoComments';
 
 export function CommentsSection({
@@ -7,10 +8,11 @@ export function CommentsSection({
   loading,
   loadComments,
 }: ReturnType<typeof useVideoComments>) {
+  const { t } = useTranslation();
   return (
     <View style={styles.section}>
       <View style={styles.headerRow}>
-        <Text style={styles.title}>Latest Comments</Text>
+        <Text style={styles.title}>{t('player:comments')}</Text>
         {comments == null && (
           <TouchableOpacity
             style={styles.showButton}
@@ -18,12 +20,12 @@ export function CommentsSection({
             disabled={loading}
           >
             <Text style={styles.showButtonText}>
-              {loading ? 'Loading…' : 'Show Comments'}
+              {loading ? t('loading') : t('player:showComments')}
             </Text>
           </TouchableOpacity>
         )}
       </View>
-      {comments?.length === 0 && <Text style={styles.empty}>No comments yet.</Text>}
+      {comments?.length === 0 && <Text style={styles.empty}>{t('player:noComments')}</Text>}
       {comments?.map(comment => (
         <View key={comment.id} style={styles.comment}>
           <Text style={styles.author}>{comment.author}</Text>

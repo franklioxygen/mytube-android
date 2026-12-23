@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+import { useTranslation } from 'react-i18next';
 import {
   SafeAreaProvider,
   initialWindowMetrics,
@@ -51,6 +52,7 @@ function SheetContent({
   input,
   onChangeInput,
 }: TagsSheetProps & { input: string; onChangeInput: (text: string) => void }) {
+  const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
   const suggestions = useMemo(
     () =>
@@ -74,21 +76,21 @@ function SheetContent({
         onPress={e => e.stopPropagation()}
       >
         <View style={styles.header}>
-          <Text style={styles.title}>Tags</Text>
+          <Text style={styles.title}>{t('player:tags')}</Text>
           <TouchableOpacity
             onPress={onClose}
             hitSlop={CLOSE_HIT_SLOP}
             accessibilityRole="button"
-            accessibilityLabel="Close"
+            accessibilityLabel={t('player:close')}
           >
             <MaterialIcons name="close" size={22} color="#aaa" />
           </TouchableOpacity>
         </View>
 
         <View style={styles.currentSection}>
-          <Text style={styles.sectionLabel}>Current tags</Text>
+          <Text style={styles.sectionLabel}>{t('player:currentTags')}</Text>
           {tags.length === 0 ? (
-            <Text style={styles.empty}>No tags yet.</Text>
+            <Text style={styles.empty}>{t('player:noTags')}</Text>
           ) : (
             <View style={tagStyles.chips}>
               {tags.map(tag => (
@@ -98,7 +100,7 @@ function SheetContent({
                   onPress={() => onRemove(tag)}
                   hitSlop={3}
                   accessibilityRole="button"
-                  accessibilityLabel={`Remove tag ${tag}`}
+                  accessibilityLabel={t('player:removeTag', { name: tag })}
                 >
                   <Text style={tagStyles.chipText}>{tag}</Text>
                   <MaterialIcons name="close" size={12} color="#aaa" style={styles.removeIcon} />
@@ -113,7 +115,7 @@ function SheetContent({
             style={styles.input}
             value={input}
             onChangeText={onChangeInput}
-            placeholder="Add a tag…"
+            placeholder={t('player:tagPlaceholder')}
             placeholderTextColor="#666"
             returnKeyType="done"
             onSubmitEditing={() => add(input)}
@@ -126,7 +128,7 @@ function SheetContent({
             disabled={!input.trim()}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="Add tag"
+            accessibilityLabel={t('player:addTag')}
           >
             <MaterialIcons name="add" size={22} color={input.trim() ? '#0a7ea4' : '#555'} />
           </TouchableOpacity>
@@ -134,7 +136,7 @@ function SheetContent({
 
         {suggestions.length > 0 && (
           <View style={styles.suggestions}>
-            <Text style={styles.sectionLabel}>Suggestions</Text>
+            <Text style={styles.sectionLabel}>{t('player:tagSuggestions')}</Text>
             <View style={tagStyles.chips}>
               {matching.map(tag => (
                 <TouchableOpacity

@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+import { useTranslation } from 'react-i18next';
 import type { Video } from '../../../types';
 import type { ClampedText } from '../hooks/useClampedText';
 
@@ -20,6 +21,7 @@ export function VideoHeader({
   /** Undefined if the user may not rate. */
   onRate: ((rating: number) => void) | undefined;
 }) {
+  const { t } = useTranslation();
   const { clamped, expanded } = titleClamp;
   return (
     <View style={styles.section}>
@@ -53,11 +55,16 @@ export function VideoHeader({
       <View style={styles.ratingRow}>
         <RatingStars rating={rating} onRate={onRate} />
         {rating == null && onRate != null && (
-          <Text style={styles.ratingHint}>Rate this video</Text>
+          <Text style={styles.ratingHint}>{t('player:rateHint')}</Text>
         )}
         <View style={styles.ratingSpacer} />
         {video.viewCount != null && (
-          <Text style={styles.viewCountText}>{video.viewCount.toLocaleString()} views</Text>
+          <Text style={styles.viewCountText}>
+            {t('player:views', {
+              count: video.viewCount,
+              formattedCount: video.viewCount.toLocaleString(),
+            })}
+          </Text>
         )}
       </View>
     </View>
@@ -71,6 +78,7 @@ function RatingStars({
   rating: number | null;
   onRate: ((rating: number) => void) | undefined;
 }) {
+  const { t } = useTranslation();
   const stars = STARS.map(n => {
     const filled = rating != null && n <= rating;
     const icon = (
@@ -87,7 +95,7 @@ function RatingStars({
         style={styles.starButton}
         hitSlop={STAR_HIT_SLOP}
         accessibilityRole="button"
-        accessibilityLabel={n === 1 ? 'Rate 1 star' : `Rate ${n} stars`}
+        accessibilityLabel={t('player:rateStars', { count: n })}
         accessibilityState={{ selected: rating === n }}
       >
         {icon}
@@ -103,7 +111,9 @@ function RatingStars({
     <View
       style={styles.starsRow}
       accessible
-      accessibilityLabel={rating == null ? 'Not rated' : `Rated ${rating} of 5 stars`}
+      accessibilityLabel={
+        rating == null ? t('player:notRated') : t('player:rated', { rating })
+      }
     >
       {stars}
     </View>

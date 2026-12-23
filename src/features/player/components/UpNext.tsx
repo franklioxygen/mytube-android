@@ -1,5 +1,6 @@
 import React from 'react';
 import { Image, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { formatDuration } from '../../../core/utils/formatDuration';
 import { getThumbnailUrl } from '../../../core/utils/mediaUrl';
 import type { Video } from '../../../types';
@@ -11,17 +12,18 @@ export function UpNextHeader({
   autoPlayNext: boolean;
   onChangeAutoPlayNext: (value: boolean) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <View style={styles.header}>
-      <Text style={styles.title}>Up Next</Text>
+      <Text style={styles.title}>{t('player:upNext')}</Text>
       <View style={styles.autoPlayRow}>
-        <Text style={styles.autoPlayLabel}>Auto-play Next</Text>
+        <Text style={styles.autoPlayLabel}>{t('player:autoPlayNext')}</Text>
         <Switch
           value={autoPlayNext}
           onValueChange={onChangeAutoPlayNext}
           trackColor={SWITCH_TRACK_COLOR}
           thumbColor="#fff"
-          accessibilityLabel="Auto-play Next"
+          accessibilityLabel={t('player:autoPlayNext')}
         />
       </View>
     </View>
@@ -29,7 +31,8 @@ export function UpNextHeader({
 }
 
 export function UpNextEmpty() {
-  return <Text style={styles.empty}>No videos.</Text>;
+  const { t } = useTranslation();
+  return <Text style={styles.empty}>{t('player:upNextEmpty')}</Text>;
 }
 
 export function UpNextItem({
@@ -39,7 +42,12 @@ export function UpNextItem({
   item: Video;
   onPress: (videoId: string) => void;
 }) {
+  const { t } = useTranslation();
   const thumb = getThumbnailUrl(item);
+  const views =
+    item.viewCount != null
+      ? t('player:views', { count: item.viewCount, formattedCount: item.viewCount })
+      : null;
   return (
     <TouchableOpacity
       style={styles.item}
@@ -65,9 +73,7 @@ export function UpNextItem({
           <Text style={styles.itemAuthor} numberOfLines={1}>{item.author}</Text>
         )}
         <Text style={styles.itemMeta}>
-          {[item.date, item.viewCount != null ? `${item.viewCount} views` : null]
-            .filter(Boolean)
-            .join(' · ')}
+          {[item.date, views].filter(Boolean).join(' · ')}
         </Text>
       </View>
     </TouchableOpacity>

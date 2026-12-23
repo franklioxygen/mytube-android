@@ -1,6 +1,79 @@
 import type { Translation } from '../../types';
 import type en from '../en/player';
 
-const player: Translation<typeof en> = {};
+const player: Translation<typeof en> = {
+  play: 'Reproducir',
+  pause: 'Pausar',
+  subtitles: 'Subtítulos',
+  loop: 'Repetir en bucle',
+  fullscreen: 'Pantalla completa',
+  exitFullscreen: 'Salir de pantalla completa',
+  back10Minutes: 'Retroceder 10 minutos',
+  back1Minute: 'Retroceder 1 minuto',
+  back10Seconds: 'Retroceder 10 segundos',
+  forward10Seconds: 'Avanzar 10 segundos',
+  forward1Minute: 'Avanzar 1 minuto',
+  forward10Minutes: 'Avanzar 10 minutos',
+  speedLabel: 'Velocidad de reproducción, {{rate}}×',
+  speedNormal: '1× (Normal)',
+  position: 'Posición de reproducción',
+  positionValue: '{{position}} de {{duration}}',
+  buffering: 'Cargando en búfer',
+  noPlaybackUrl: 'No hay URL de reproducción',
+  playbackFailed: 'No se pudo reproducir este vídeo.',
+  reloadFailed: 'No se pudo volver a cargar el vídeo.',
+  loadFailed: 'No se pudo cargar el vídeo',
+
+  rateHint: 'Valora este vídeo',
+  rateStars_one: 'Valorar con {{count}} estrella',
+  rateStars_other: 'Valorar con {{count}} estrellas',
+  rated: 'Valorado con {{rating}} de 5 estrellas',
+  notRated: 'Sin valorar',
+  rateFailed: 'No se pudo guardar la valoración',
+  views_one: '{{formattedCount}} visualización',
+  views_other: '{{formattedCount}} visualizaciones',
+
+  tags: 'Etiquetas',
+  currentTags: 'Etiquetas actuales',
+  noTags: 'Aún no hay etiquetas.',
+  tagSuggestions: 'Sugerencias',
+  tagPlaceholder: 'Añade una etiqueta…',
+  addTag: 'Añadir etiqueta',
+  removeTag: 'Quitar la etiqueta {{name}}',
+  removeTagTitle: '¿Quitar etiqueta?',
+  remove: 'Quitar',
+  tagsUpdated: 'Etiquetas actualizadas.',
+  tagsFailed: 'No se pudieron actualizar las etiquetas',
+  close: 'Cerrar',
+
+  unknown: 'Desconocido',
+  shareSourceUrl: 'Compartir URL de origen',
+  share: 'Compartir',
+  noSourceUrl: 'No hay URL de origen disponible.',
+  collapse: 'Mostrar menos',
+  showMore: 'Mostrar más',
+  originalLink: 'Enlace original',
+  authorChannel: 'Canal del autor',
+  download: 'Descargar',
+  openSourceFailed: 'No se pudo abrir la URL de origen.',
+  openChannelFailed: 'No se pudo abrir la URL del canal del autor.',
+  openDownloadFailed: 'No se pudo abrir la URL de descarga.',
+
+  addedToCollection: 'Se añadió a la colección.',
+  addToCollectionFailed: 'No se pudo añadir a la colección',
+  deleteMessage:
+    'Se eliminará «{{title}}» de forma permanente. Esta acción no se puede deshacer.',
+  deleting: 'Eliminando…',
+  deleteFailed: 'No se pudo eliminar el vídeo',
+
+  comments: 'Últimos comentarios',
+  showComments: 'Mostrar comentarios',
+  noComments: 'Aún no hay comentarios.',
+  commentsFailed: 'No se pudieron cargar los comentarios.',
+
+  upNext: 'A continuación',
+  autoPlayNext: 'Reproducir siguiente automáticamente',
+  upNextEmpty: 'No hay vídeos.',
+};
 
 export default player;

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { i18n } from '../../../app/i18n';
 import { useSnackbar } from '../../../app/providers';
-import { putVideo } from '../../../core/api/endpoints/videos';
-import { videoQueryKeys } from '../../../core/repositories';
+import { VideoRepository, videoQueryKeys } from '../../../core/repositories';
 import type { Video } from '../../../types';
 import { createLatestValueWriter } from '../utils/writers';
 
@@ -14,14 +14,14 @@ export function useVideoTags(videoId: string, video: Video | null, canWrite: boo
   const [writer] = useState(() =>
     createLatestValueWriter<string[]>({
       initial: [],
-      write: value => putVideo(videoId, { tags: value }),
+      write: value => VideoRepository.putVideo(videoId, { tags: value }),
       onChange: setTags,
       onSaved: () => {
         queryClient.invalidateQueries({ queryKey: videoQueryKeys.all });
-        show('Tags updated.');
+        show(i18n.t('player:tagsUpdated'));
       },
       onError: e =>
-        showError((e as { message?: string }).message ?? 'Failed to update tags'),
+        showError((e as { message?: string }).message ?? i18n.t('player:tagsFailed')),
     })
   );
 

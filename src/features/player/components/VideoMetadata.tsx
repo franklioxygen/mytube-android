@@ -1,6 +1,7 @@
 import React from 'react';
 import { Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+import { useTranslation } from 'react-i18next';
 import { useSnackbar } from '../../../app/providers';
 import type { Video } from '../../../types';
 import { useAuthorChannelUrl } from '../hooks/useVideoDetail';
@@ -16,6 +17,7 @@ export function VideoMetadata({
   playbackUrl: string;
   resolution: string | null;
 }) {
+  const { t } = useTranslation();
   const { showError } = useSnackbar();
   const authorChannelUrl = useAuthorChannelUrl(video.sourceUrl);
   const sourceUrl = getSourceUrl(video);
@@ -36,26 +38,26 @@ export function VideoMetadata({
       {sourceUrl != null && (
         <MetaLink
           icon="link"
-          label="Original Link"
-          onPress={() => open(sourceUrl, 'Could not open source URL.')}
+          label={t('player:originalLink')}
+          onPress={() => open(sourceUrl, t('player:openSourceFailed'))}
         />
       )}
       {isHttpUrl(authorChannelUrl) && (
         <MetaLink
           icon="person"
-          label="Author Channel"
-          onPress={() => open(authorChannelUrl, 'Could not open author channel URL.')}
+          label={t('player:authorChannel')}
+          onPress={() => open(authorChannelUrl, t('player:openChannelFailed'))}
         />
       )}
       {downloadUrl != null && (
         <MetaLink
           icon="download"
-          label="Download"
-          onPress={() => open(downloadUrl, 'Could not open download URL.')}
+          label={t('player:download')}
+          onPress={() => open(downloadUrl, t('player:openDownloadFailed'))}
         />
       )}
       {video.source != null && (
-        <MetaFact icon="video-library" text={getSourceLabel(video.source)} />
+        <MetaFact icon="video-library" text={capitalize(video.source) || t('player:unknown')} />
       )}
       {addedDate != null && <MetaFact icon="calendar-today" text={addedDate} />}
       {resolution != null && <MetaFact icon="high-quality" text={resolution} />}
@@ -63,9 +65,8 @@ export function VideoMetadata({
   );
 }
 
-function getSourceLabel(source: string): string {
-  if (!source) return 'Unknown';
-  return source.charAt(0).toUpperCase() + source.slice(1);
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function MetaLink({

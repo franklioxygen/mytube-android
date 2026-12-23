@@ -5,6 +5,7 @@ import type {
   OnVideoErrorData,
   VideoRef,
 } from 'react-native-video';
+import { useTranslation } from 'react-i18next';
 import { useSnackbar } from '../../../app/providers';
 import { getResolutionLabel } from '../utils/playback';
 import type { PlaybackCarryOver } from '../utils/playback';
@@ -41,6 +42,7 @@ export function usePlayer({
   nextVideoId,
   onOpenVideo,
 }: PlayerOptions) {
+  const { t } = useTranslation();
   const { showError } = useSnackbar();
 
   const [playbackRate, setPlaybackRate] = useState(carryOver?.playbackRate ?? 1);
@@ -101,7 +103,7 @@ export function usePlayer({
       resetNativeState();
       setPlaybackError(null);
     } else if (result === 'failed') {
-      showError('Could not reload the video.');
+      showError(t('player:reloadFailed'));
     }
   };
 

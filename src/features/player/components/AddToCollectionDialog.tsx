@@ -36,10 +36,10 @@ export function AddToCollectionDialog({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: collectionQueryKeys.all });
       onClose();
-      show('Added to collection.');
+      show(t('player:addedToCollection'));
     },
     onError: (e: { message?: string }) => {
-      showError(e.message ?? 'Failed to add to collection');
+      showError(e.message ?? t('player:addToCollectionFailed'));
     },
   });
 
@@ -56,7 +56,7 @@ export function AddToCollectionDialog({
           onPress={onClose}
           hitSlop={CLOSE_HIT_SLOP}
           accessibilityRole="button"
-          accessibilityLabel="Close"
+          accessibilityLabel={t('player:close')}
         >
           <MaterialIcons name="close" size={22} color="#aaa" />
         </TouchableOpacity>
@@ -72,7 +72,9 @@ export function AddToCollectionDialog({
             disabled={isPending}
           >
             <Text style={styles.rowText}>{item.name ?? item.title ?? item.id}</Text>
-            <Text style={styles.rowMeta}>{getVideoCount(item)} videos</Text>
+            <Text style={styles.rowMeta}>
+              {t('collections:videoCount', { count: getVideoCount(item) })}
+            </Text>
           </TouchableOpacity>
         )}
         ListEmptyComponent={<Text style={styles.empty}>{t('emptyCollections')}</Text>}

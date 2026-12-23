@@ -1,6 +1,7 @@
 import React from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+import { useTranslation } from 'react-i18next';
 import { tagStyles } from './tagStyles';
 
 const REMOVE_HIT_SLOP = { top: 12, bottom: 12, left: 4, right: 12 };
@@ -17,6 +18,7 @@ export function TagsRow({
   onEdit: () => void;
   onRemove: (tag: string) => void;
 }) {
+  const { t } = useTranslation();
   if (!canWrite) {
     if (tags.length === 0) return null;
     return (
@@ -34,9 +36,9 @@ export function TagsRow({
   }
 
   const confirmRemove = (tag: string) => {
-    Alert.alert('Remove tag?', tag, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => onRemove(tag) },
+    Alert.alert(t('player:removeTagTitle'), tag, [
+      { text: t('actionCancel'), style: 'cancel' },
+      { text: t('player:remove'), style: 'destructive', onPress: () => onRemove(tag) },
     ]);
   };
 
@@ -45,11 +47,11 @@ export function TagsRow({
       style={styles.row}
       onPress={onEdit}
       accessibilityRole="button"
-      accessibilityLabel="Edit tags"
+      accessibilityLabel={t('modalTagsTitle')}
     >
       <MaterialIcons name="local-offer" size={15} color="#888" style={styles.icon} />
       {tags.length === 0 ? (
-        <Text style={styles.placeholder}>Tags</Text>
+        <Text style={styles.placeholder}>{t('player:tags')}</Text>
       ) : (
         <View style={tagStyles.chips}>
           {tags.map(tag => (
@@ -59,7 +61,7 @@ export function TagsRow({
                 onPress={() => confirmRemove(tag)}
                 hitSlop={REMOVE_HIT_SLOP}
                 accessibilityRole="button"
-                accessibilityLabel={`Remove tag ${tag}`}
+                accessibilityLabel={t('player:removeTag', { name: tag })}
               >
                 <MaterialIcons name="close" size={12} color="#aaa" />
               </TouchableOpacity>

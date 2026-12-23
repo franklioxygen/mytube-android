@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { i18n } from '../../../app/i18n';
 import { getVideo } from '../../../core/api/endpoints/videos';
 import { CloudRepository, VideoRepository } from '../../../core/repositories';
 import {
@@ -101,7 +102,7 @@ export function useVideoDetail(videoId: string) {
         };
         return update({ playback, loading: false }) ? 'loaded' : 'superseded';
       } catch (e) {
-        const error = (e as { message?: string }).message ?? 'Failed to load video';
+        const error = (e as { message?: string }).message ?? i18n.t('player:loadFailed');
         return update({ loading: false, error }) ? 'failed' : 'superseded';
       }
     },

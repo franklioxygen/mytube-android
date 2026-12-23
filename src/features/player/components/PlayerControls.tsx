@@ -1,17 +1,18 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import type { Player } from '../hooks/usePlayer';
 import { ControlButton } from './ControlButton';
 import { ProgressSlider } from './ProgressSlider';
 
 const SEEK_BUTTONS = [
-  { icon: 'keyboard-double-arrow-left', label: 'Back 10 minutes', seconds: -600 },
-  { icon: 'fast-rewind', label: 'Back 1 minute', seconds: -60 },
-  { icon: 'replay-10', label: 'Back 10 seconds', seconds: -10 },
-  { icon: 'forward-10', label: 'Forward 10 seconds', seconds: 10 },
-  { icon: 'fast-forward', label: 'Forward 1 minute', seconds: 60 },
-  { icon: 'keyboard-double-arrow-right', label: 'Forward 10 minutes', seconds: 600 },
-];
+  { icon: 'keyboard-double-arrow-left', labelKey: 'player:back10Minutes', seconds: -600 },
+  { icon: 'fast-rewind', labelKey: 'player:back1Minute', seconds: -60 },
+  { icon: 'replay-10', labelKey: 'player:back10Seconds', seconds: -10 },
+  { icon: 'forward-10', labelKey: 'player:forward10Seconds', seconds: 10 },
+  { icon: 'fast-forward', labelKey: 'player:forward1Minute', seconds: 60 },
+  { icon: 'keyboard-double-arrow-right', labelKey: 'player:forward10Minutes', seconds: 600 },
+] as const;
 
 /** Progress bar with the playback toggles, and the row of seek buttons. */
 export function PlayerControls({
@@ -23,13 +24,14 @@ export function PlayerControls({
   hasSubtitles: boolean;
   onOpenSpeed: () => void;
 }) {
+  const { t } = useTranslation();
   const { isPaused, isFullscreen, playbackRate } = player;
   return (
     <View style={styles.bar}>
       <View style={styles.progressRow}>
         <ControlButton
           icon={isPaused ? 'play-arrow' : 'pause'}
-          label={isPaused ? 'Play' : 'Pause'}
+          label={isPaused ? t('player:play') : t('player:pause')}
           onPress={player.togglePlay}
         />
         <View style={styles.sliderWrap}>
@@ -42,36 +44,36 @@ export function PlayerControls({
         {hasSubtitles && (
           <ControlButton
             icon="subtitles"
-            label="Subtitles"
+            label={t('player:subtitles')}
             active={player.subtitlesEnabled}
             onPress={player.toggleSubtitles}
           />
         )}
         <ControlButton
           icon="repeat"
-          label="Loop"
+          label={t('player:loop')}
           active={player.isLooping}
           onPress={player.toggleLoop}
         />
         <ControlButton
           icon={isFullscreen ? 'fullscreen-exit' : 'fullscreen'}
-          label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+          label={isFullscreen ? t('player:exitFullscreen') : t('player:fullscreen')}
           onPress={player.toggleFullscreen}
         />
       </View>
       <View style={styles.seekRow}>
-        {SEEK_BUTTONS.map(({ icon, label, seconds }) => (
+        {SEEK_BUTTONS.map(({ icon, labelKey, seconds }) => (
           <ControlButton
             key={seconds}
             variant="seek"
             icon={icon}
-            label={label}
+            label={t(labelKey)}
             onPress={() => player.seekBy(seconds)}
           />
         ))}
         <ControlButton
           variant="seek"
-          label={`Playback speed, ${playbackRate}×`}
+          label={t('player:speedLabel', { rate: playbackRate })}
           onPress={onOpenSpeed}
         >
           <Text style={styles.speedText}>{`${playbackRate}×`}</Text>

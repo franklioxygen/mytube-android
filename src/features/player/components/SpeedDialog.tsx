@@ -40,7 +40,7 @@ export function SpeedDialog({
             accessibilityState={{ selected }}
           >
             <Text style={[styles.optionText, selected && styles.optionTextActive]}>
-              {speed === 1 ? '1× (Normal)' : `${speed}×`}
+              {speed === 1 ? t('player:speedNormal') : `${speed}×`}
             </Text>
             {selected && <MaterialIcons name="check" size={18} color="#0a7ea4" />}
           </TouchableOpacity>

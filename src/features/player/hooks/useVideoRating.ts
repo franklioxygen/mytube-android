@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { i18n } from '../../../app/i18n';
 import { useSnackbar } from '../../../app/providers';
 import { VideoRepository } from '../../../core/repositories';
 import type { Video } from '../../../types';
@@ -16,7 +17,7 @@ export function useVideoRating(videoId: string, video: Video | null) {
       },
       onChange: setRating,
       onError: e =>
-        showError((e as { message?: string }).message ?? 'Failed to save rating'),
+        showError((e as { message?: string }).message ?? i18n.t('player:rateFailed')),
     })
   );
 

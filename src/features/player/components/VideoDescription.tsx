@@ -1,9 +1,11 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+import { useTranslation } from 'react-i18next';
 import type { ClampedText } from '../hooks/useClampedText';
 
 export function VideoDescription({ text, clamp }: { text: string; clamp: ClampedText }) {
+  const { t } = useTranslation();
   return (
     <View style={styles.section}>
       <Text style={[styles.text, styles.hidden]} onTextLayout={clamp.onMeasure}>
@@ -19,7 +21,9 @@ export function VideoDescription({ text, clamp }: { text: string; clamp: Clamped
             size={18}
             color="#0a7ea4"
           />
-          <Text style={styles.toggleText}>{clamp.expanded ? 'Collapse' : 'Show more'}</Text>
+          <Text style={styles.toggleText}>
+            {clamp.expanded ? t('player:collapse') : t('player:showMore')}
+          </Text>
         </TouchableOpacity>
       )}
     </View>

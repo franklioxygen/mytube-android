@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { useSnackbar } from '../../../app/providers';
 import { VideoRepository, videoQueryKeys } from '../../../core/repositories';
 import type { Comment } from '../../../types';
@@ -9,6 +10,7 @@ import type { Comment } from '../../../types';
  * but not observed: saving a tag invalidates `videos`, which must not reload them.
  */
 export function useVideoComments(videoId: string) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { showError } = useSnackbar();
   /** Null until loaded. */
@@ -28,7 +30,7 @@ export function useVideoComments(videoId: string) {
         })
       );
     } catch {
-      showError('Failed to load comments.');
+      showError(t('player:commentsFailed'));
     } finally {
       setLoading(false);
     }

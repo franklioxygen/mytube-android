@@ -1,6 +1,7 @@
 import React, { useRef, useState, useSyncExternalStore } from 'react';
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { formatSeconds } from '../utils/playback';
 import type { PlaybackClock } from '../utils/playbackClock';
 
@@ -18,6 +19,7 @@ export function ProgressSlider({
   duration: number;
   onSeekTo: (seconds: number) => void;
 }) {
+  const { t } = useTranslation();
   const currentTime = useSyncExternalStore(clock.subscribe, clock.get);
   const [seekRatio, setSeekRatio] = useState<number | null>(null);
   const widthRef = useRef(0);
@@ -64,9 +66,12 @@ export function ProgressSlider({
         hitSlop={TRACK_HIT_SLOP}
         accessible
         accessibilityRole="adjustable"
-        accessibilityLabel="Playback position"
+        accessibilityLabel={t('player:position')}
         accessibilityValue={{
-          text: `${formatSeconds(currentTime)} of ${formatSeconds(duration)}`,
+          text: t('player:positionValue', {
+            position: formatSeconds(currentTime),
+            duration: formatSeconds(duration),
+          }),
         }}
         accessibilityActions={SEEK_ACTIONS}
         onAccessibilityAction={e => {

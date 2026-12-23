@@ -3,8 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSnackbar } from '../../../app/providers';
-import { deleteVideo } from '../../../core/api/endpoints/videos';
-import { videoQueryKeys } from '../../../core/repositories';
+import { VideoRepository, videoQueryKeys } from '../../../core/repositories';
 import type { Video } from '../../../types';
 import { OverlayModal } from './OverlayModal';
 
@@ -23,14 +22,14 @@ export function DeleteVideoDialog({
   const queryClient = useQueryClient();
   const { showError } = useSnackbar();
   const { mutate, isPending } = useMutation({
-    mutationFn: () => deleteVideo(video.id),
+    mutationFn: () => VideoRepository.deleteVideo(video.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: videoQueryKeys.all });
       onClose();
       onDeleted();
     },
     onError: (e: { message?: string }) => {
-      showError(e.message ?? 'Failed to delete video');
+      showError(e.message ?? t('player:deleteFailed'));
     },
   });
 
@@ -43,18 +42,20 @@ export function DeleteVideoDialog({
     >
       <Text style={styles.title}>{t('modalDeleteVideoTitle')}</Text>
       <Text style={styles.body}>
-        This will permanently delete "{video.title}". This action cannot be undone.
+        {t('player:deleteMessage', { title: video.title })}
       </Text>
       <View style={styles.buttons}>
         <TouchableOpacity style={styles.cancel} onPress={onClose}>
-          <Text style={styles.cancelText}>Cancel</Text>
+          <Text style={styles.cancelText}>{t('actionCancel')}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.confirm, isPending && styles.confirmDisabled]}
           onPress={() => mutate()}
           disabled={isPending}
         >
-          <Text style={styles.confirmText}>{isPending ? 'Deleting…' : 'Delete'}</Text>
+          <Text style={styles.confirmText}>
+            {isPending ? t('player:deleting') : t('actionDelete')}
+          </Text>
         </TouchableOpacity>
       </View>
     </OverlayModal>

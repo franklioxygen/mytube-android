@@ -39,4 +39,13 @@ export const VideoRepository = {
 
   postVideoRate: (id: string, rating: number): Promise<RateResponse> =>
     videoEndpoints.postVideoRate(id, rating),
+
+  putVideo: (
+    id: string,
+    data: Partial<Video>
+  ): Promise<{ success: boolean; video: Video }> =>
+    videoEndpoints.putVideo(id, data),
+
+  deleteVideo: (id: string): Promise<{ success: boolean }> =>
+    videoEndpoints.deleteVideo(id),
 };

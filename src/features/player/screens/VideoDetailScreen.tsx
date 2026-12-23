@@ -108,7 +108,7 @@ function VideoDetail({
         {error == null ? (
           <>
             <ActivityIndicator size="large" />
-            <Text style={styles.loadingText}>Loading…</Text>
+            <Text style={styles.loadingText}>{t('loading')}</Text>
           </>
         ) : (
           <>

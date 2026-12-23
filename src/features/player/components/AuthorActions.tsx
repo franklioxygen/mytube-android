@@ -2,6 +2,7 @@ import React from 'react';
 import { Image, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { ShareContent } from 'react-native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+import { useTranslation } from 'react-i18next';
 import { useSnackbar } from '../../../app/providers';
 import { getAuthorAvatarUrl } from '../../../core/utils/mediaUrl';
 import type { Video } from '../../../types';
@@ -31,6 +32,7 @@ export function AuthorActions({
   onAddToCollection: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation();
   const { showError } = useSnackbar();
   const { author } = video;
   const avatarUrl = getAuthorAvatarUrl(video);
@@ -40,7 +42,7 @@ export function AuthorActions({
 
   const shareSourceUrl = () => {
     if (sourceUrl == null) {
-      showError('No source URL available.');
+      showError(t('player:noSourceUrl'));
     } else {
       share({ message: sourceUrl });
     }
@@ -68,23 +70,38 @@ export function AuthorActions({
         </View>
         <View style={styles.authorTextBlock}>
           <Text style={styles.authorName} numberOfLines={1}>
-            {author ?? 'Unknown'}
+            {author ?? t('player:unknown')}
           </Text>
           {publishDate != null && <Text style={styles.authorDate}>{publishDate}</Text>}
         </View>
       </TouchableOpacity>
 
       <View style={styles.actions}>
-        <ActionButton icon="link" label="Share source URL" onPress={shareSourceUrl} />
+        <ActionButton
+          icon="link"
+          label={t('player:shareSourceUrl')}
+          onPress={shareSourceUrl}
+        />
         <ActionButton
           icon="share"
-          label="Share"
+          label={t('player:share')}
           onPress={() => share({ title: video.title, message: sourceUrl ?? video.title })}
         />
         {canWrite && (
-          <ActionButton icon="add" label="Add to collection" onPress={onAddToCollection} />
+          <ActionButton
+            icon="add"
+            label={t('modalAddToCollection')}
+            onPress={onAddToCollection}
+          />
         )}
-        {canWrite && <ActionButton icon="delete" label="Delete" onPress={onDelete} danger />}
+        {canWrite && (
+          <ActionButton
+            icon="delete"
+            label={t('actionDelete')}
+            onPress={onDelete}
+            danger
+          />
+        )}
       </View>
     </View>
   );

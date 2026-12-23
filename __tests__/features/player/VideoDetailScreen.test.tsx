@@ -2,6 +2,7 @@ import React from 'react';
 import { AppState, Linking, Share, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { i18n } from '../../../src/app/i18n';
 import { VideoDetailScreen } from '../../../src/features/player/screens/VideoDetailScreen';
 import { setRuntimeApiBaseUrl } from '../../../src/core/api/runtimeBaseUrl';
 import { AddToCollectionDialog } from '../../../src/features/player/components/AddToCollectionDialog';
@@ -41,9 +42,6 @@ jest.mock('react-native-safe-area-context', () => ({
 
 let mockFocused = true;
 jest.mock('@react-navigation/native', () => ({ useIsFocused: () => mockFocused }));
-jest.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
 let mockRole = 'admin';
 jest.mock('../../../src/core/auth/AuthContext', () => ({
   useAuth: () => ({ role: mockRole, loginRequired: true }),
@@ -182,7 +180,7 @@ describe('switching videos', () => {
     // The old position went to the old video.
     expect(mockApi.putVideoProgress.mock.calls).toEqual([['a', 12]]);
 
-    await act(async () => { fireEvent.press(screen.getByText('actionRetry')); });
+    await act(async () => { fireEvent.press(screen.getByText('Retry')); });
     expect(player().props.source.uri).toContain('/videos/b.mp4');
   });
 });
@@ -341,7 +339,7 @@ test('a playback error offers a retry that recreates the player at the same posi
   await emit('onProgress', { currentTime: 30 });
   await emit('onError', { error: { errorString: 'BAD_HTTP_STATUS' } });
   expect(screen.getByText('This video could not be played.')).toBeTruthy();
-  await act(async () => { fireEvent.press(screen.getByText('actionRetry')); });
+  await act(async () => { fireEvent.press(screen.getByText('Retry')); });
   expect(mockApi.getVideo).toHaveBeenCalledTimes(2);
   expect(mockMounts).toBe(2);
   expect(player().props.source.startPosition).toBe(30000);
@@ -408,6 +406,18 @@ test('failed comments are reported', async () => {
   expect(screen.getByText('Show Comments')).toBeTruthy();
 });
 
+test('messages of the rating and tags writers follow a language change', async () => {
+  mockApi.postVideoRate.mockRejectedValue({});
+  await renderScreen();
+  await act(async () => { await i18n.changeLanguage('es'); });
+  try {
+    await press('Valorar con 5 estrellas');
+    expect(mockSnackbar.showError).toHaveBeenCalledWith('No se pudo guardar la valoración');
+  } finally {
+    await act(async () => { await i18n.changeLanguage('en'); });
+  }
+});
+
 test('saving a tag reloads neither the video nor the comments', async () => {
   mockApi.getVideoComments.mockResolvedValue([{ id: 'c1', author: 'Bo', content: 'Nice' }]);
   mockSettings = { tags: ['music'] };
@@ -459,12 +469,12 @@ test('a failed delete is reported and keeps the dialog open', async () => {
   await act(async () => { fireEvent.press(screen.getByText('Delete')); });
   await settle();
   expect(mockSnackbar.showError).toHaveBeenCalledWith('locked');
-  expect(screen.getByText('modalDeleteVideoTitle')).toBeTruthy();
+  expect(screen.getByText('Delete video?')).toBeTruthy();
   expect(onBack).not.toHaveBeenCalled();
 });
 
 test.each([
-  ['visitor', '1 videos'],
+  ['visitor', '1 video'],
   ['admin', '2 videos'],
 ])('collection counts for a %s: %s', async (role, count) => {
   mockRole = role;
