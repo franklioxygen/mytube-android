@@ -3,12 +3,19 @@
  */
 
 import { apiGet } from '../client';
-import type { DownloadInfo, DownloadStatusResponse } from '../../../types';
+import {
+  DownloadHistorySchema,
+  DownloadStatusSchema,
+  parseWithSchema,
+} from '../schemas';
+import type { DownloadHistoryItem, DownloadStatusResponse } from '../../../types';
 
-export function getDownloadStatus(): Promise<DownloadStatusResponse> {
-  return apiGet<DownloadStatusResponse>('/download-status');
+export async function getDownloadStatus(): Promise<DownloadStatusResponse> {
+  const raw = await apiGet<unknown>('/download-status');
+  return parseWithSchema(DownloadStatusSchema, raw, 'getDownloadStatus');
 }
 
-export function getDownloadHistory(): Promise<DownloadInfo[]> {
-  return apiGet<DownloadInfo[]>('/downloads/history');
+export async function getDownloadHistory(): Promise<DownloadHistoryItem[]> {
+  const raw = await apiGet<unknown>('/downloads/history');
+  return parseWithSchema(DownloadHistorySchema, raw, 'getDownloadHistory');
 }

@@ -10,20 +10,17 @@
     "test": "jest",
     "dev:android": "react-native run-android",
     "dev:ios": "react-native run-ios",
-    "typecheck": "tsc --noEmit",
-    "e2e:android": "echo 'E2E Android placeholder (Detox)'",
-    "e2e:ios": "echo 'E2E iOS placeholder (Detox)'"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@react-native/new-app-screen": "0.83.1",
     "@react-navigation/bottom-tabs": "^7.12.0",
     "@react-navigation/native": "^7.1.28",
     "@react-navigation/native-stack": "^7.12.0",
     "@tanstack/react-query": "^5.90.20",
-    "axios": "^1.13.6",
-    "i18next": "^25.8.4",
+    "axios": "^1.23.0",
+    "i18next": "^26.7.2",
     "react": "19.2.0",
-    "react-i18next": "^16.5.4",
+    "react-i18next": "^16.6.6",
     "react-native": "0.83.1",
     "react-native-config": "^1.6.1",
     "react-native-mmkv": "^4.1.2",
@@ -33,10 +30,10 @@
     "react-native-screens": "^4.23.0",
     "react-native-vector-icons": "^10.3.0",
     "react-native-video": "^6.19.0",
-    "zod": "^4.3.6"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@babel/core": "^7.25.2",
+    "@babel/core": "^7.29.21",
     "@babel/preset-env": "^7.25.3",
     "@babel/runtime": "^7.25.0",
     "@react-native-community/cli": "20.1.3",

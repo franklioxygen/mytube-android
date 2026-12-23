@@ -9,7 +9,7 @@ import type { Settings, SystemVersion } from '../../../types';
 
 export async function getSettings(): Promise<Settings> {
   const raw = await apiGet<Settings>('/settings');
-  return parseWithSchema(SettingsSchema, raw, 'getSettings') as Settings;
+  return parseWithSchema(SettingsSchema, raw, 'getSettings');
 }
 
 export async function updateSettings(
@@ -23,11 +23,12 @@ export async function updateSettings(
   );
   return {
     success: raw.success,
+    // The write succeeded, so a response without the settings is not an error.
     settings: parseWithSchema(
       SettingsSchema,
-      raw.settings,
+      raw.settings ?? {},
       'updateSettings'
-    ) as Settings,
+    ),
   };
 }
 

@@ -1,0 +1,75 @@
+import type { Translation } from '../../types';
+import type en from '../en/common';
+
+const common: Translation<typeof en> = {
+  home: '视频',
+  downloads: '下载',
+  subscriptions: '订阅',
+  collections: '收藏',
+  settings: '设置',
+  video: '视频',
+  collection: '收藏夹',
+  author: '作者',
+  authors: '作者',
+  noThumbnail: '无缩略图',
+  search: '搜索',
+  instruction: '使用说明',
+  account: '账户',
+  about: '关于',
+  logOut: '退出登录',
+  loading: '加载中…',
+  language: '语言',
+  languageEn: 'English',
+  languageEs: 'Español',
+  languageZh: '中文',
+
+  tabAllVideos: '所有视频',
+  tabCollections: '收藏夹',
+  tabHistory: '历史',
+
+  emptyCollections: '尚无收藏。',
+  emptyHistory: '尚无历史记录。',
+  emptyDownloadQueue: '没有进行中或排队的下载。',
+  emptyDownloadHistory: '尚无下载历史。',
+  emptyVideos: '未找到视频。',
+
+  modalAddToCollection: '加入收藏夹',
+  modalPlaybackSpeed: '播放速度',
+  modalDeleteVideoTitle: '删除该视频?',
+  modalTagsTitle: '编辑标签',
+
+  actionSave: '保存',
+  actionCancel: '取消',
+  actionDelete: '删除',
+  actionRetry: '重试',
+  actionBack: '返回',
+  clear: '清除',
+
+  sectionQueue: '队列',
+  sectionHistory: '历史',
+  loadingDownloads: '正在加载下载…',
+  refreshFailed: '刷新失败：{{message}}',
+  downloadIncomplete: '已保存，但内容不完整（跳过 {{count}} 个分片）。',
+  searchVideosPlaceholder: '搜索视频',
+  menu: '菜单',
+  goToHome: '回到首页',
+
+  startupSlow: '启动时间比预期更长。请检查服务器地址并重试。',
+  startupFailed: '无法连接到服务器。请确认服务器正在运行，然后重试。',
+  retryStartup: '重试启动',
+  changeBackendUrl: '更改服务器地址',
+
+  errorTimeout: '请求超时',
+  errorNetwork: '网络错误',
+  errorRequestFailed: '请求失败（{{status}}）',
+  errorInvalidResponse: '服务器返回了意外的响应（{{source}}）',
+  errorCleartextBlocked: '已阻止未加密的 http:// 请求',
+  errorBackendChanged: '请求发送前服务器已更改',
+  errorLoginFailed: '登录失败',
+  errorPasskeyLoginFailed: '通行密钥登录失败',
+  errorPasskeyFailed: '通行密钥验证失败。',
+  errorPasskeyInvalidOptions: '服务器发送的通行密钥请求无效。',
+  errorPasskeyInvalidResponse: '通行密钥响应不完整（{{field}}）。',
+};
+
+export default common;

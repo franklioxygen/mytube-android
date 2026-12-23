@@ -2,7 +2,7 @@
  * Search screen: client-side search over /api/videos.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -10,25 +10,19 @@ import {
   TextInput,
   FlatList,
   TouchableOpacity,
-  Image,
   ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { MainStackParamList } from '../../../app/navigation/RootNavigator';
-import { VideoRepository, videoQueryKeys } from '../../../core/repositories';
-import { getThumbnailUrl } from '../../../core/utils/mediaUrl';
+import { VideoCard } from '../../../app/components/VideoCard';
 import { getVideoCardColumns } from '../../../core/utils/layout';
-import { useAuth } from '../../../core/auth/AuthContext';
+import { useVisibleVideos } from '../../../hooks/useVisibleVideos';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
 import type { Video } from '../../../types';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'Search'>;
-
-function filterVisibleForRole(videos: Video[], role: 'admin' | 'visitor' | null): Video[] {
-  if (role !== 'visitor') return videos;
-  return videos.filter(v => v.visibility !== 0);
-}
 
 function toSearchText(video: Video): string {
   const tags = Array.isArray(video.tags) ? video.tags.join(' ') : '';
@@ -39,7 +33,9 @@ function toSearchText(video: Video): string {
 }
 
 export function SearchScreen({ route, navigation }: Props) {
-  const { role } = useAuth();
+  const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useAppTheme();
   const { width, height } = useWindowDimensions();
   const numColumns = getVideoCardColumns(width, height);
   const isGrid = numColumns > 1;
@@ -52,46 +48,44 @@ export function SearchScreen({ route, navigation }: Props) {
 
   const {
     data: videos = [],
-    isLoading: loading,
+    isPending: loading,
     isRefetching: refreshing,
+    isLoadingError,
     error,
     refetch,
-  } = useQuery({
-    queryKey: videoQueryKeys.all,
-    queryFn: () => VideoRepository.getVideos(),
-    select: list => (Array.isArray(list) ? list : []),
-  });
+  } = useVisibleVideos();
 
-  const visibleVideos = useMemo(
-    () => filterVisibleForRole(videos, role),
-    [videos, role]
-  );
   const normalizedQuery = searchText.trim().toLowerCase();
   const results = useMemo(() => {
-    if (!normalizedQuery) return visibleVideos;
-    return visibleVideos.filter(video => toSearchText(video).includes(normalizedQuery));
-  }, [visibleVideos, normalizedQuery]);
+    if (!normalizedQuery) return videos;
+    return videos.filter(video => toSearchText(video).includes(normalizedQuery));
+  }, [videos, normalizedQuery]);
+
+  const onVideoPress = useCallback(
+    (videoId: string) => navigation.navigate('VideoDetail', { videoId }),
+    [navigation]
+  );
 
   const errorMessage =
     error != null
-      ? (error as { message?: string }).message ?? 'Failed to load videos'
+      ? (error as { message?: string }).message ?? t('search:loadFailed')
       : null;
 
-  if (loading && videos.length === 0) {
+  if (loading) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" />
-        <Text style={styles.subtitle}>Loading videos…</Text>
+        <Text style={styles.subtitle}>{t('search:loading')}</Text>
       </View>
     );
   }
 
-  if (errorMessage != null && results.length === 0) {
+  if (isLoadingError) {
     return (
       <View style={styles.centered}>
         <Text style={styles.errorText}>{errorMessage}</Text>
         <TouchableOpacity style={styles.retryButton} onPress={() => refetch()}>
-          <Text style={styles.retryButtonText}>Retry</Text>
+          <Text style={styles.retryButtonText}>{t('actionRetry')}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -104,165 +98,111 @@ export function SearchScreen({ route, navigation }: Props) {
           style={styles.input}
           value={searchText}
           onChangeText={setSearchText}
-          placeholder="Search videos"
-          placeholderTextColor="#888"
+          placeholder={t('searchVideosPlaceholder')}
+          placeholderTextColor={colors.textMuted}
           returnKeyType="search"
         />
         <Text style={styles.resultMeta}>
-          {results.length} result{results.length === 1 ? '' : 's'}
+          {t('search:resultCount', { count: results.length })}
         </Text>
       </View>
 
-      {results.length === 0 ? (
-        <View style={styles.centered}>
-          <Text style={styles.subtitle}>
-            {normalizedQuery ? 'No matches found.' : 'No videos available.'}
-          </Text>
-        </View>
-      ) : (
-        <FlatList
-          key={`search-videos-${numColumns}`}
-          data={results}
-          numColumns={numColumns}
-          keyExtractor={item => item.id}
-          refreshing={refreshing}
-          onRefresh={() => refetch()}
-          contentContainerStyle={styles.list}
-          columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}
-          renderItem={({ item }) => {
-            const thumb = getThumbnailUrl(item);
-            return (
-              <View style={[styles.cardWrap, isGrid && styles.cardWrapGrid]}>
-                <TouchableOpacity
-                  style={styles.card}
-                  onPress={() => navigation.navigate('VideoDetail', { videoId: item.id })}
-                  activeOpacity={0.7}
-                >
-                  {thumb ? (
-                    <Image source={{ uri: thumb }} style={styles.thumb} />
-                  ) : (
-                    <View style={[styles.thumb, styles.thumbPlaceholder]}>
-                      <Text style={styles.thumbPlaceholderText}>No thumb</Text>
-                    </View>
-                  )}
-                  <View style={styles.info}>
-                    <Text style={styles.title} numberOfLines={2}>
-                      {item.title}
-                    </Text>
-                    {item.author != null && (
-                      <Text style={styles.meta} numberOfLines={1}>
-                        {item.author}
-                      </Text>
-                    )}
-                    {item.duration != null && (
-                      <Text style={styles.meta}>{item.duration}</Text>
-                    )}
-                  </View>
-                </TouchableOpacity>
-              </View>
-            );
-          }}
-        />
-      )}
+      <FlatList
+        key={`search-videos-${numColumns}`}
+        data={results}
+        numColumns={numColumns}
+        keyExtractor={item => item.id}
+        ListHeaderComponent={
+          errorMessage != null ? (
+            <View style={styles.errorBox}>
+              <Text style={styles.errorBoxText}>{t('refreshFailed', { message: errorMessage })}</Text>
+            </View>
+          ) : null
+        }
+        ListEmptyComponent={
+          <View style={styles.centered}>
+            <Text style={styles.subtitle}>
+              {normalizedQuery ? t('search:noMatches') : t('search:noVideos')}
+            </Text>
+          </View>
+        }
+        refreshing={refreshing}
+        onRefresh={() => refetch()}
+        contentContainerStyle={styles.list}
+        columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}
+        renderItem={({ item }) => (
+          <VideoCard video={item} onPress={onVideoPress} isGrid={isGrid} />
+        )}
+      />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#1a1a1a',
-  },
-  header: {
-    padding: 16,
-    paddingBottom: 8,
-  },
-  input: {
-    height: 42,
-    backgroundColor: '#2a2a2a',
-    borderRadius: 8,
-    color: '#fff',
-    paddingHorizontal: 12,
-    fontSize: 14,
-    marginBottom: 8,
-  },
-  resultMeta: {
-    color: '#888',
-    fontSize: 12,
-  },
-  list: {
-    padding: 16,
-    paddingTop: 8,
-    paddingBottom: 32,
-  },
-  columnWrapper: {
-    justifyContent: 'space-between',
-  },
-  cardWrap: {
-    marginBottom: 12,
-  },
-  cardWrapGrid: {
-    flex: 1,
-    marginHorizontal: 6,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  card: {
-    flex: 1,
-    flexDirection: 'row',
-    backgroundColor: '#2a2a2a',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  thumb: {
-    width: 120,
-    height: 68,
-    backgroundColor: '#333',
-  },
-  thumbPlaceholder: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  thumbPlaceholderText: {
-    color: '#666',
-    fontSize: 12,
-  },
-  info: {
-    flex: 1,
-    padding: 12,
-    justifyContent: 'center',
-  },
-  title: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  meta: {
-    color: '#888',
-    fontSize: 12,
-    marginTop: 2,
-  },
-  subtitle: {
-    color: '#888',
-    fontSize: 14,
-  },
-  errorText: {
-    color: '#f66',
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  retryButton: {
-    backgroundColor: '#0a7ea4',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 8,
-  },
-  retryButtonText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    header: {
+      padding: 16,
+      paddingBottom: 8,
+    },
+    input: {
+      height: 42,
+      backgroundColor: colors.surface,
+      borderRadius: 8,
+      color: colors.text,
+      paddingHorizontal: 12,
+      fontSize: 14,
+      marginBottom: 8,
+    },
+    resultMeta: {
+      color: colors.textMuted,
+      fontSize: 12,
+    },
+    list: {
+      padding: 16,
+      paddingTop: 8,
+      paddingBottom: 32,
+      flexGrow: 1,
+    },
+    columnWrapper: {
+      justifyContent: 'space-between',
+    },
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 24,
+    },
+    subtitle: {
+      color: colors.textMuted,
+      fontSize: 14,
+    },
+    errorText: {
+      color: colors.error,
+      textAlign: 'center',
+      marginBottom: 12,
+    },
+    errorBox: {
+      backgroundColor: colors.errorSurface,
+      borderRadius: 8,
+      padding: 12,
+      marginBottom: 12,
+    },
+    errorBoxText: {
+      color: colors.onErrorSurface,
+      fontSize: 13,
+    },
+    retryButton: {
+      backgroundColor: colors.primary,
+      paddingHorizontal: 20,
+      paddingVertical: 10,
+      borderRadius: 8,
+    },
+    retryButtonText: {
+      color: colors.onPrimary,
+      fontWeight: '600',
+    },
+  });

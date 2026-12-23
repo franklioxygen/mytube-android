@@ -36,7 +36,7 @@
 - **订阅追踪**:查看已订阅的 YouTube/Bilibili/Twitch 频道正在自动下载的内容。
 - **下载状态**:查看待处理、进行中与历史下载任务。
 - **流畅的播放器**:支持字幕、循环、全屏与变速播放。
-- **登录保护**:支持 MyTube 的管理员/访客密码以及 Passkey。
+- **登录保护**:支持 MyTube 的管理员/访客密码。Android App 暂不支持 Passkey 登录。
 - **平板适配**:针对大屏设备优化,带有侧边菜单布局。
 
 ---
@@ -61,6 +61,8 @@
 
 > 目前未发布到 Google Play。仅通过侧载已签名的 APK 进行分发。
 
+> **从 0.0.8 或更早版本升级:** 0.0.8 之后的版本改用新的签名密钥,Android 会拒绝覆盖安装。请先卸载旧版本(仅需一次),再安装新 APK 并重新输入后端 URL。
+
 ---
 
 ## 首次配置 —— 连接到 MyTube 后端
@@ -73,9 +75,9 @@
    - **不要**在末尾添加 `/api` —— 应用会自动追加。
 2. 点击**测试连接**。出现绿色对勾表示服务器可达。
 3. 点击**保存**。若 MyTube 启用了登录保护,会跳转到登录页面;否则直接进入媒体库。
-4. 使用 MyTube 设置中配置的管理员或访客密码登录,或使用已注册的 Passkey。
+4. 使用 MyTube 设置中配置的管理员或访客密码登录。App 暂不支持 Passkey 登录,请在后端保持密码登录开启。
 
-URL 保存在设备本地,之后不会再看到此页面,除非清除应用数据。
+URL 保存在设备本地。之后可在应用的**设置**或登录页面更改。
 
 ---
 
@@ -98,7 +100,7 @@ npm install
 npm run android   # 启动 Metro 并在已连接的设备/模拟器上安装
 ```
 
-完整的环境准备(Node、JDK 21、Android SDK)、每台机器的本地配置(为 Android Studio 启动场景设置 `nodeBinary` Gradle 属性),以及发布版 APK 的打包方式,请参考 [documents/build-from-source.md](documents/build-from-source.md)。
+完整的环境准备(Node、JDK 21、Android SDK)、每台机器的本地配置(为 Android Studio 启动场景设置 `nodeBinary` Gradle 属性),以及发布版 APK 的打包与签名方式,请参考 [documents/build-from-source.md](documents/build-from-source.md)。
 
 ---
 

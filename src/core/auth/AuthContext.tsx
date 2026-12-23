@@ -8,18 +8,26 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { i18n } from '../../app/i18n';
 import { setUnauthorizedHandler } from '../api/client';
 import {
-  getPasswordEnabled,
   verifyAdminPassword,
   verifyVisitorPassword,
   logout as apiLogout,
 } from '../api/endpoints/auth';
-import { getSettings } from '../api/endpoints/settings';
 import { AuthRepository } from '../repositories';
+import {
+  clearNativeCookiesAfter,
+  waitForCookieCleanup,
+} from './nativeCookies';
 import { getStoredRole, setStoredRole } from './roleStorage';
+import { runStartupProbe } from './startupProbe';
+import type { StartupProbeResult } from './startupProbe';
+import type { Role } from '../utils/roleGate';
 import type {
   LoginResponse,
   PasswordEnabledResponse,
@@ -27,12 +35,12 @@ import type {
 } from '../../types';
 import type { AppError } from '../api/client';
 
-type Role = 'admin' | 'visitor' | null;
-
 interface AuthState {
   role: Role;
   hasValidSession: boolean;
   loginRequired: boolean;
+  /** The backend gave no answer at startup, so login and session are unknown. */
+  startupProbeFailed: boolean;
   passwordEnabled: PasswordEnabledResponse | null;
   loading: boolean;
   error: AppError | null;
@@ -64,33 +72,6 @@ function loginFailureErrorCode(body: { statusCode?: number }): AppError['code'] 
   return body.statusCode === 429 ? 'RATE_LIMIT' : 'UNAUTHENTICATED';
 }
 
-function normalizeRole(role: unknown): Role {
-  return role === 'admin' || role === 'visitor' ? role : null;
-}
-
-function resolveStartupRole(
-  loginRequired: boolean,
-  hasValidSession: boolean,
-  probeRole: Role
-): Role {
-  if (!loginRequired) return null;
-  return hasValidSession ? probeRole : null;
-}
-
-function getRoleFromSettings(settings: unknown): Role {
-  if (settings == null || typeof settings !== 'object') return null;
-  const candidate = settings as {
-    role?: unknown;
-    userRole?: unknown;
-    currentRole?: unknown;
-  };
-  return (
-    normalizeRole(candidate.role) ??
-    normalizeRole(candidate.userRole) ??
-    normalizeRole(candidate.currentRole)
-  );
-}
-
 function safeGetStoredRole(): Role {
   try {
     return getStoredRole();
@@ -108,114 +89,126 @@ function safeSetStoredRole(role: Role): void {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const storedRole = safeGetStoredRole();
-  const [state, setState] = useState<AuthState>({
-    role: storedRole,
+  const queryClient = useQueryClient();
+  const [state, setState] = useState<AuthState>(() => ({
+    role: safeGetStoredRole(),
     hasValidSession: false,
     loginRequired: false,
+    startupProbeFailed: false,
     passwordEnabled: null,
     loading: true,
     error: null,
     waitTimeMs: null,
-  });
+  }));
 
-  const refreshAuthConfig = useCallback(async () => {
-    setState(s => ({ ...s, loading: true, error: null }));
-    try {
-      const passwordEnabled = await getPasswordEnabled();
-      let loginRequired =
-        passwordEnabled.loginRequired ?? passwordEnabled.enabled ?? false;
-      let hasValidSession = !loginRequired;
-      let probeError: AppError | null = null;
+  const loginRequiredRef = useRef(state.loginRequired);
+  useEffect(() => {
+    loginRequiredRef.current = state.loginRequired;
+  }, [state.loginRequired]);
 
-      let probeRole: Role = loginRequired ? safeGetStoredRole() : null;
-      if (loginRequired) {
-        try {
-          const settings = await getSettings();
-          hasValidSession = true;
-          probeRole = getRoleFromSettings(settings) ?? probeRole;
-        } catch (e) {
-          const err = e as AppError;
-          if (err.code === 'UNAUTHENTICATED' || err.code === 'FORBIDDEN') {
-            hasValidSession = false;
-          } else {
-            // Do not force-login on connectivity/server failures.
-            // Keep app accessible and surface the connection error in data screens.
-            loginRequired = false;
-            hasValidSession = false;
-            probeError = err;
-          }
-        }
-      }
+  /** The running probe. Replacing or clearing it discards that probe's result. */
+  const probeRef = useRef<AbortController | null>(null);
 
-      const resolvedRole = resolveStartupRole(
-        loginRequired,
-        hasValidSession,
-        probeRole
-      );
-      safeSetStoredRole(resolvedRole);
+  const cancelProbe = useCallback(() => {
+    probeRef.current?.abort();
+    probeRef.current = null;
+  }, []);
 
+  const runProbe = useCallback(async (): Promise<StartupProbeResult | null> => {
+    cancelProbe();
+    const probe = new AbortController();
+    probeRef.current = probe;
+
+    await waitForCookieCleanup();
+    if (probeRef.current !== probe) return null;
+    const result = await runStartupProbe(safeGetStoredRole(), probe.signal);
+    if (probeRef.current !== probe) return null;
+    probeRef.current = null;
+
+    if (result.status === 'resolved') {
+      safeSetStoredRole(result.role);
+      if (!result.hasValidSession) queryClient.clear();
       setState(s => ({
         ...s,
-        passwordEnabled,
-        loginRequired,
-        hasValidSession,
-        role: resolvedRole,
+        passwordEnabled: result.passwordEnabled ?? s.passwordEnabled,
+        loginRequired: result.loginRequired,
+        hasValidSession: result.hasValidSession,
+        startupProbeFailed: false,
+        role: result.role,
         loading: false,
-        error: probeError,
-      }));
-    } catch (e) {
-      const err = e as AppError;
-      let loginRequired = false;
-      let hasValidSession = false;
-      let resolvedRole: Role = null;
-      let startupError: AppError | null = err;
-
-      // Some backends do not support /settings/password-enabled reliably.
-      // Probe /settings and only force login when backend explicitly rejects auth.
-      try {
-        const settings = await getSettings();
-        hasValidSession = true;
-        resolvedRole = getRoleFromSettings(settings);
-        startupError = null;
-      } catch (probeError) {
-        const probeErr = probeError as AppError;
-        if (probeErr.code === 'UNAUTHENTICATED' || probeErr.code === 'FORBIDDEN') {
-          loginRequired = true;
-          startupError = null;
-        } else {
-          startupError = probeErr;
-        }
-      }
-
-      safeSetStoredRole(resolvedRole);
-      setState(s => ({
-        ...s,
-        role: resolvedRole,
-        hasValidSession,
-        loading: false,
-        error: startupError,
-        loginRequired,
+        error: null,
       }));
     }
-  }, []);
+    return result;
+  }, [cancelProbe, queryClient]);
+
+  const refreshAuthConfig = useCallback(async () => {
+    setState(s => ({ ...s, loading: true, startupProbeFailed: false, error: null }));
+    const result = await runProbe();
+    if (result?.status !== 'failed') return;
+    // Nothing is known about the session, so keep the stored role and assume
+    // the restrictive case. RootNavigator offers a retry.
+    setState(s => ({
+      ...s,
+      loginRequired: true,
+      hasValidSession: false,
+      startupProbeFailed: true,
+      loading: false,
+      error: result.error,
+    }));
+  }, [runProbe]);
 
   useEffect(() => {
     refreshAuthConfig();
-  }, [refreshAuthConfig]);
+    return cancelProbe;
+  }, [refreshAuthConfig, cancelProbe]);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
+      // The probe interprets its own 401.
+      if (probeRef.current != null) return;
+
+      if (!loginRequiredRef.current) {
+        // Login was probably enabled on the backend since startup. Ask again
+        // without leaving the current screen.
+        runProbe();
+        return;
+      }
+
       safeSetStoredRole(null);
+      queryClient.clear();
       setState(s => ({ ...s, role: null, hasValidSession: false }));
     });
-  }, []);
+    return () => setUnauthorizedHandler(() => {});
+  }, [queryClient, runProbe]);
 
-  const loginAsAdmin = useCallback(async (password: string): Promise<boolean> => {
-    setState(s => ({ ...s, error: null, waitTimeMs: null }));
-    try {
-      const res: LoginResponse = await verifyAdminPassword(password);
-      if (isLoginSuccess(res)) {
+  const login = useCallback(
+    async (
+      request: () => Promise<LoginResponse>,
+      failureKey: 'errorLoginFailed' | 'errorPasskeyLoginFailed'
+    ): Promise<boolean> => {
+      const fail = (error: AppError) => {
+        setState(s => ({
+          ...s,
+          error,
+          hasValidSession: false,
+          waitTimeMs: error.waitTimeMs ?? null,
+        }));
+        return false;
+      };
+
+      setState(s => ({ ...s, error: null, waitTimeMs: null }));
+      try {
+        await waitForCookieCleanup();
+        const res = await request();
+        if (!isLoginSuccess(res)) {
+          const body = res as { waitTime?: number; message?: string; statusCode?: number };
+          return fail({
+            code: loginFailureErrorCode(body),
+            message: body.message ?? i18n.t(failureKey),
+            waitTimeMs: body.waitTime,
+          });
+        }
         safeSetStoredRole(res.role);
         setState(s => ({
           ...s,
@@ -225,84 +218,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           waitTimeMs: null,
         }));
         return true;
+      } catch (e) {
+        return fail(e as AppError);
       }
-      const fail = res as { waitTime?: number; message?: string; statusCode?: number };
-      setState(s => ({
-        ...s,
-        waitTimeMs: fail.waitTime ?? null,
-        hasValidSession: false,
-        error: {
-          code: loginFailureErrorCode(fail),
-          message: fail.message ?? 'Login failed',
-          waitTimeMs: fail.waitTime,
-        } as AppError,
-      }));
-      return false;
-    } catch (e) {
-      const err = e as AppError;
-      setState(s => ({
-        ...s,
-        error: err,
-        hasValidSession: false,
-        waitTimeMs: err.waitTimeMs ?? null,
-      }));
-      return false;
-    }
-  }, []);
+    },
+    []
+  );
 
-  const loginAsVisitor = useCallback(async (password: string): Promise<boolean> => {
-    setState(s => ({ ...s, error: null, waitTimeMs: null }));
-    try {
-      const res: LoginResponse = await verifyVisitorPassword(password);
-      if (isLoginSuccess(res)) {
-        safeSetStoredRole(res.role);
-        setState(s => ({
-          ...s,
-          role: res.role,
-          hasValidSession: true,
-          error: null,
-          waitTimeMs: null,
-        }));
-        return true;
-      }
-      const fail = res as { waitTime?: number; message?: string; statusCode?: number };
-      setState(s => ({
-        ...s,
-        waitTimeMs: fail.waitTime ?? null,
-        hasValidSession: false,
-        error: {
-          code: loginFailureErrorCode(fail),
-          message: fail.message ?? 'Login failed',
-          waitTimeMs: fail.waitTime,
-        } as AppError,
-      }));
-      return false;
-    } catch (e) {
-      const err = e as AppError;
-      setState(s => ({
-        ...s,
-        error: err,
-        hasValidSession: false,
-        waitTimeMs: err.waitTimeMs ?? null,
-      }));
-      return false;
-    }
-  }, []);
+  const loginAsAdmin = useCallback(
+    (password: string) => login(() => verifyAdminPassword(password), 'errorLoginFailed'),
+    [login]
+  );
 
+  const loginAsVisitor = useCallback(
+    (password: string) => login(() => verifyVisitorPassword(password), 'errorLoginFailed'),
+    [login]
+  );
+
+  /** Never rejects: the local session ends even if the backend is unreachable. */
   const logout = useCallback(async () => {
-    try {
-      await apiLogout();
-    } finally {
-      safeSetStoredRole(null);
-      setState(s => ({
-        ...s,
-        role: null,
-        hasValidSession: false,
-        error: null,
-        waitTimeMs: null,
-      }));
-    }
-  }, []);
+    await clearNativeCookiesAfter(apiLogout());
+    cancelProbe();
+    safeSetStoredRole(null);
+    // With login disabled the main screens stay mounted and there is no other
+    // identity to hide their data from.
+    if (loginRequiredRef.current) queryClient.clear();
+    setState(s => ({
+      ...s,
+      role: null,
+      hasValidSession: !s.loginRequired,
+      error: null,
+      waitTimeMs: null,
+    }));
+  }, [cancelProbe, queryClient]);
 
   const clearError = useCallback(() => {
     setState(s => ({ ...s, error: null }));
@@ -314,48 +262,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loginWithPasskey = useCallback(
-    async (credentialResponse: unknown, challenge: string): Promise<boolean> => {
-      setState(s => ({ ...s, error: null, waitTimeMs: null }));
-      try {
-        const res = await AuthRepository.passkeysAuthenticateVerify(
-          credentialResponse as Record<string, unknown>,
-          challenge
-        );
-        if (isLoginSuccess(res)) {
-          safeSetStoredRole(res.role);
-          setState(s => ({
-            ...s,
-            role: res.role,
-            hasValidSession: true,
-            error: null,
-            waitTimeMs: null,
-          }));
-          return true;
-        }
-        const fail = res as { waitTime?: number; message?: string; statusCode?: number };
-        setState(s => ({
-          ...s,
-          waitTimeMs: fail.waitTime ?? null,
-          hasValidSession: false,
-          error: {
-            code: loginFailureErrorCode(fail),
-            message: (fail as { message?: string }).message ?? 'Passkey login failed',
-            waitTimeMs: fail.waitTime,
-          } as AppError,
-        }));
-        return false;
-      } catch (e) {
-        const err = e as AppError;
-        setState(s => ({
-          ...s,
-          error: err,
-          hasValidSession: false,
-          waitTimeMs: err.waitTimeMs ?? null,
-        }));
-        return false;
-      }
-    },
-    []
+    (credentialResponse: unknown, challenge: string) =>
+      login(
+        () =>
+          AuthRepository.passkeysAuthenticateVerify(
+            credentialResponse as Record<string, unknown>,
+            challenge
+          ),
+        'errorPasskeyLoginFailed'
+      ),
+    [login]
   );
 
   const value: AuthContextValue = {
@@ -378,13 +294,4 @@ export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
-}
-
-// Test-only helper.
-export function __resolveStartupRoleForTests(
-  loginRequired: boolean,
-  hasValidSession: boolean,
-  probeRole: Role
-): Role {
-  return resolveStartupRole(loginRequired, hasValidSession, probeRole);
 }

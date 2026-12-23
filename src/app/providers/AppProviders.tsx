@@ -4,15 +4,13 @@
  */
 
 import React from 'react';
-import { useColorScheme } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { PaperProvider, MD3DarkTheme, MD3LightTheme } from 'react-native-paper';
 import { AuthProvider, useAuth } from '../../core/auth/AuthContext';
 import { useSettingsQuery } from '../../core/repositories';
 import { SnackbarProvider } from './SnackbarProvider';
 import { LanguageProvider } from './LanguageProvider';
-import { SidebarProvider } from '../../features/home/context/SidebarContext';
 import { AppErrorBoundary } from '../components/AppErrorBoundary';
+import { AppThemeProvider, type ThemeMode } from '../theme';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,50 +23,22 @@ const queryClient = new QueryClient({
   },
 });
 
-const paperDarkTheme = {
-  ...MD3DarkTheme,
-  colors: {
-    ...MD3DarkTheme.colors,
-    primary: '#0a7ea4',
-    background: '#1a1a1a',
-    surface: '#2a2a2a',
-  },
-};
-
-const paperLightTheme = {
-  ...MD3LightTheme,
-  colors: {
-    ...MD3LightTheme.colors,
-    primary: '#0a7ea4',
-    background: '#f5f5f5',
-    surface: '#ffffff',
-  },
-};
-
-type ThemeMode = 'light' | 'dark' | 'system';
-
 function normalizeThemeMode(mode: unknown): ThemeMode {
   if (mode === 'light' || mode === 'dark' || mode === 'system') return mode;
   return 'system';
 }
 
-function AppThemeProvider({ children }: { children: React.ReactNode }) {
-  const systemColorScheme = useColorScheme();
+function SettingsThemeProvider({ children }: { children: React.ReactNode }) {
   const { loading, loginRequired, hasValidSession } = useAuth();
   const canLoadSettingsTheme = !loading && (!loginRequired || hasValidSession);
 
   const settingsQuery = useSettingsQuery({ enabled: canLoadSettingsTheme });
 
-  const preferredMode = normalizeThemeMode(settingsQuery.data?.theme);
-  const resolvedMode =
-    preferredMode === 'system'
-      ? systemColorScheme === 'light'
-        ? 'light'
-        : 'dark'
-      : preferredMode;
-  const paperTheme = resolvedMode === 'light' ? paperLightTheme : paperDarkTheme;
-
-  return <PaperProvider theme={paperTheme}>{children}</PaperProvider>;
+  return (
+    <AppThemeProvider mode={normalizeThemeMode(settingsQuery.data?.theme)}>
+      {children}
+    </AppThemeProvider>
+  );
 }
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
@@ -76,13 +46,11 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     <AppErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <AppThemeProvider>
+          <SettingsThemeProvider>
             <LanguageProvider>
-              <SidebarProvider>
-                <SnackbarProvider>{children}</SnackbarProvider>
-              </SidebarProvider>
+              <SnackbarProvider>{children}</SnackbarProvider>
             </LanguageProvider>
-          </AppThemeProvider>
+          </SettingsThemeProvider>
         </AuthProvider>
       </QueryClientProvider>
     </AppErrorBoundary>

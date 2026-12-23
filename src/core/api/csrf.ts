@@ -11,6 +11,7 @@ import axios from 'axios';
 import { API_TIMEOUT_MS } from '../utils/env';
 import type { AppError } from './errors';
 import { buildInFlightKey, withInFlightKey } from './inFlight';
+import { assertOutboundUrlAllowed } from './runtimeBaseUrl';
 
 export const CSRF_HEADER = 'X-CSRF-Token';
 
@@ -52,6 +53,7 @@ export function refreshCsrfToken(baseUrl: string): Promise<boolean> {
   const url = `${normalizeBaseUrl(baseUrl)}${CSRF_REFRESH_PATH}`;
   return withInFlightKey(buildInFlightKey('GET', url), async () => {
     try {
+      assertOutboundUrlAllowed(url, baseUrl);
       const response = await axios.get(url, {
         withCredentials: true,
         timeout: API_TIMEOUT_MS,

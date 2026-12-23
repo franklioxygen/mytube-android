@@ -3,7 +3,7 @@
  */
 
 export { queryKeys } from './queryKeys';
-export { AuthRepository, authQueryKeys } from './authRepository';
+export { AuthRepository } from './authRepository';
 export { VideoRepository, videoQueryKeys } from './videoRepository';
 export {
   CollectionRepository,
@@ -23,4 +23,3 @@ export {
   SubscriptionRepository,
   subscriptionQueryKeys,
 } from './subscriptionRepository';
-export { ManageRepository } from './manageRepository';

@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -12,14 +13,29 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PasswordEnabledSchema } from '../../../core/api/schemas';
+import { unwrap } from '../../../core/api/unwrap';
 import {
   isBlockedCleartextUrl,
   normalizeApiBaseUrl,
 } from '../../../core/utils/env';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
 
-const CYAN = '#00d9ff';
+const TEST_TIMEOUT_MS = 8000;
 
 type TestState = 'idle' | 'testing' | 'ok' | 'fail';
+
+/** Any site can answer 200; only MyTube answers with this shape. */
+async function isMyTubeResponse(res: Response): Promise<boolean> {
+  const body = await res.text();
+  try {
+    return PasswordEnabledSchema.safeParse(unwrap(JSON.parse(body))).success;
+  } catch {
+    return false;
+  }
+}
 
 interface BackendUrlSetupScreenProps {
   suggestedUrl: string;
@@ -30,6 +46,10 @@ export function BackendUrlSetupScreen({
   suggestedUrl,
   onSave,
 }: BackendUrlSetupScreenProps) {
+  const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const [inputValue, setInputValue] = useState(suggestedUrl);
   const [touched, setTouched] = useState(false);
   const [testState, setTestState] = useState<TestState>('idle');
@@ -41,7 +61,16 @@ export function BackendUrlSetupScreen({
   const { width } = useWindowDimensions();
   const isTablet = width >= 600;
 
+  const activeTest = useRef<AbortController | null>(null);
+  const cancelActiveTest = () => {
+    const controller = activeTest.current;
+    activeTest.current = null;
+    controller?.abort();
+  };
+  useEffect(() => cancelActiveTest, []);
+
   const handleInputChange = (value: string) => {
+    cancelActiveTest();
     setInputValue(value);
     setTestState('idle');
     setTestMessage('');
@@ -50,42 +79,68 @@ export function BackendUrlSetupScreen({
   const handleTest = async () => {
     setTouched(true);
     if (!isValid) return;
+    activeTest.current?.abort();
+    const controller = new AbortController();
+    activeTest.current = controller;
     setTestState('testing');
     setTestMessage('');
+
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, TEST_TIMEOUT_MS);
+    let result: { state: TestState; message: string };
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 8000);
+      // Not the shared client: that one always targets the saved backend.
       const res = await fetch(normalized + '/settings/password-enabled', {
         method: 'GET',
         signal: controller.signal,
       });
-      clearTimeout(timeout);
-      if (res.ok || res.status === 401 || res.status === 403) {
-        // 401/403 means the server is reachable but requires auth — that's fine
-        setTestState('ok');
-        setTestMessage('Server reachable!');
+      if (!res.ok) {
+        result = { state: 'fail', message: t('bootstrap:testHttpError', { status: res.status }) };
+      } else if (await isMyTubeResponse(res)) {
+        result = { state: 'ok', message: t('bootstrap:testOk') };
       } else {
-        setTestState('fail');
-        setTestMessage(`Server returned HTTP ${res.status}`);
+        result = { state: 'fail', message: t('bootstrap:testNotMyTube') };
       }
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
-      setTestState('fail');
-      setTestMessage(
-        msg.includes('aborted') ? 'Timed out — check the URL and server.' : `Cannot reach server: ${msg}`
-      );
+      const reason = e instanceof Error ? e.message : String(e);
+      result = { state: 'fail', message: t('bootstrap:testUnreachable', { reason }) };
+    } finally {
+      clearTimeout(timeout);
     }
+
+    // The address was edited or the screen closed: the result is stale.
+    if (activeTest.current !== controller) return;
+    activeTest.current = null;
+    if (timedOut) {
+      result = { state: 'fail', message: t('bootstrap:testTimedOut') };
+    }
+    setTestState(result.state);
+    setTestMessage(result.message);
   };
 
   const handleSave = () => {
     setTouched(true);
     if (!isValid) return;
-    onSave(normalized);
+    if (!normalized.startsWith('http://')) {
+      onSave(normalized);
+      return;
+    }
+    Alert.alert(
+      t('bootstrap:unencryptedTitle'),
+      t('bootstrap:unencryptedMessage'),
+      [
+        { text: t('actionCancel'), style: 'cancel' },
+        { text: t('bootstrap:saveAnyway'), onPress: () => onSave(normalized) },
+      ]
+    );
   };
 
   return (
     <KeyboardAvoidingView
-      style={styles.root}
+      style={[styles.root, { paddingTop: insets.top }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
@@ -107,12 +162,10 @@ export function BackendUrlSetupScreen({
           {/* Heading */}
           <View style={styles.headingRow}>
             <Text style={styles.headingIcon}>⚙</Text>
-            <Text style={styles.headingText}>Backend URL</Text>
+            <Text style={styles.headingText}>{t('bootstrap:title')}</Text>
           </View>
 
-          <Text style={styles.subtitle}>
-            Enter your backend API URL to continue.
-          </Text>
+          <Text style={styles.subtitle}>{t('bootstrap:subtitle')}</Text>
 
           {/* URL input */}
           <View style={[styles.inputWrapper, hasError && styles.inputWrapperError]}>
@@ -121,7 +174,7 @@ export function BackendUrlSetupScreen({
               value={inputValue}
               onChangeText={handleInputChange}
               placeholder="https://example.com/api"
-              placeholderTextColor="#555"
+              placeholderTextColor={colors.textFaint}
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="url"
@@ -131,8 +184,8 @@ export function BackendUrlSetupScreen({
           {hasError && (
             <Text style={styles.errorText}>
               {isCleartextBlocked
-                ? 'Use https:// for this address. http:// only works on your local network, for example http://192.168.1.50:5551.'
-                : 'Enter a valid URL like `http://host:5551/api` or `https://host/api`.'}
+                ? t('bootstrap:errorCleartext')
+                : t('bootstrap:errorInvalidUrl')}
             </Text>
           )}
 
@@ -144,7 +197,7 @@ export function BackendUrlSetupScreen({
               testState === 'fail' && styles.testResultFail,
             ]}>
               {testState === 'testing' ? (
-                <ActivityIndicator size="small" color={CYAN} />
+                <ActivityIndicator size="small" color={colors.brandText} />
               ) : (
                 <Text style={[
                   styles.testResultText,
@@ -166,9 +219,9 @@ export function BackendUrlSetupScreen({
               disabled={testState === 'testing'}
             >
               {testState === 'testing' ? (
-                <ActivityIndicator size="small" color={CYAN} />
+                <ActivityIndicator size="small" color={colors.brandText} />
               ) : (
-                <Text style={styles.testButtonText}>Test</Text>
+                <Text style={styles.testButtonText}>{t('bootstrap:test')}</Text>
               )}
             </TouchableOpacity>
 
@@ -177,7 +230,7 @@ export function BackendUrlSetupScreen({
               onPress={handleSave}
               activeOpacity={0.8}
             >
-              <Text style={styles.saveButtonText}>Save and Continue</Text>
+              <Text style={styles.saveButtonText}>{t('bootstrap:saveAndContinue')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -187,159 +240,160 @@ export function BackendUrlSetupScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: '#000',
-  },
-  scroll: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: 24,
-  },
-  scrollTablet: {
-    alignItems: 'center',
-  },
-  inner: {
-    width: '100%',
-  },
-  innerTablet: {
-    maxWidth: 480,
-  },
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: colors.authBackground,
+    },
+    scroll: {
+      flexGrow: 1,
+      justifyContent: 'center',
+      padding: 24,
+    },
+    scrollTablet: {
+      alignItems: 'center',
+    },
+    inner: {
+      width: '100%',
+    },
+    innerTablet: {
+      maxWidth: 480,
+    },
 
-  // Logo
-  logoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 32,
-    gap: 10,
-  },
-  logoImg: {
-    width: 48,
-    height: 48,
-  },
-  appName: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#fff',
-  },
+    // Logo
+    logoRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 32,
+      gap: 10,
+    },
+    logoImg: {
+      width: 48,
+      height: 48,
+    },
+    appName: {
+      fontSize: 32,
+      fontWeight: '700',
+      color: colors.text,
+    },
 
-  // Heading
-  headingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-    gap: 10,
-  },
-  headingIcon: {
-    fontSize: 24,
-  },
-  headingText: {
-    fontSize: 28,
-    fontWeight: '600',
-    color: '#fff',
-  },
+    // Heading
+    headingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 12,
+      gap: 10,
+    },
+    headingIcon: {
+      fontSize: 24,
+    },
+    headingText: {
+      fontSize: 28,
+      fontWeight: '600',
+      color: colors.text,
+    },
 
-  subtitle: {
-    color: '#555',
-    fontSize: 14,
-    textAlign: 'center',
-    marginBottom: 28,
-  },
+    subtitle: {
+      color: colors.textFaint,
+      fontSize: 14,
+      textAlign: 'center',
+      marginBottom: 28,
+    },
 
-  // Input
-  inputWrapper: {
-    borderWidth: 1,
-    borderColor: '#333',
-    borderRadius: 10,
-    backgroundColor: '#0d0d0d',
-    marginBottom: 8,
-  },
-  inputWrapperError: {
-    borderColor: '#f66',
-  },
-  input: {
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    fontSize: 15,
-    color: '#fff',
-  },
-  errorText: {
-    color: '#f66',
-    fontSize: 12,
-    marginBottom: 8,
-  },
+    // Input
+    inputWrapper: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      backgroundColor: colors.authInput,
+      marginBottom: 8,
+    },
+    inputWrapperError: {
+      borderColor: colors.error,
+    },
+    input: {
+      paddingHorizontal: 16,
+      paddingVertical: 16,
+      fontSize: 15,
+      color: colors.text,
+    },
+    errorText: {
+      color: colors.error,
+      fontSize: 12,
+      marginBottom: 8,
+    },
 
-  // Test result
-  testResult: {
-    borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    marginBottom: 12,
-    alignItems: 'center',
-    backgroundColor: '#111',
-  },
-  testResultOk: {
-    backgroundColor: '#0d2a1a',
-  },
-  testResultFail: {
-    backgroundColor: '#2a0d0d',
-  },
-  testResultText: {
-    fontSize: 13,
-    color: '#aaa',
-  },
-  testResultTextOk: {
-    color: '#4caf50',
-  },
-  testResultTextFail: {
-    color: '#f66',
-  },
+    // Test result
+    testResult: {
+      borderRadius: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      marginBottom: 12,
+      alignItems: 'center',
+      backgroundColor: colors.authPanel,
+    },
+    testResultOk: {
+      backgroundColor: colors.successResult,
+    },
+    testResultFail: {
+      backgroundColor: colors.errorResult,
+    },
+    testResultText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    testResultTextOk: {
+      color: colors.success,
+    },
+    testResultTextFail: {
+      color: colors.error,
+    },
 
-  // Button row
-  buttonRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 16,
-  },
+    // Button row
+    buttonRow: {
+      flexDirection: 'row',
+      gap: 12,
+      marginTop: 16,
+    },
 
-  // Test button
-  testButton: {
-    borderWidth: 1.5,
-    borderColor: CYAN,
-    borderRadius: 50,
-    paddingVertical: 18,
-    paddingHorizontal: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 80,
-  },
-  testButtonDisabled: {
-    opacity: 0.4,
-  },
-  testButtonText: {
-    color: CYAN,
-    fontSize: 17,
-    fontWeight: '700',
-  },
+    // Test button
+    testButton: {
+      borderWidth: 1.5,
+      borderColor: colors.brandText,
+      borderRadius: 50,
+      paddingVertical: 18,
+      paddingHorizontal: 28,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minWidth: 80,
+    },
+    testButtonDisabled: {
+      opacity: 0.4,
+    },
+    testButtonText: {
+      color: colors.brandText,
+      fontSize: 17,
+      fontWeight: '700',
+    },
 
-  // Save button
-  saveButton: {
-    flex: 1,
-    backgroundColor: CYAN,
-    borderRadius: 50,
-    paddingVertical: 18,
-    alignItems: 'center',
-  },
-  saveButtonDisabled: {
-    opacity: 0.5,
-  },
-  saveButtonText: {
-    color: '#000',
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-});
+    // Save button
+    saveButton: {
+      flex: 1,
+      backgroundColor: colors.brand,
+      borderRadius: 50,
+      paddingVertical: 18,
+      alignItems: 'center',
+    },
+    saveButtonDisabled: {
+      opacity: 0.5,
+    },
+    saveButtonText: {
+      color: colors.onBrand,
+      fontSize: 17,
+      fontWeight: '700',
+      letterSpacing: 0.3,
+    },
+  });

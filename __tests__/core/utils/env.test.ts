@@ -12,6 +12,7 @@ interface LoadEnvOptions {
   apiBaseUrl?: string;
   legacyApiBaseUrl?: string;
   scriptURL?: string;
+  fingerprint?: string;
 }
 
 function setEnvVar(name: string, value: string | undefined): void {
@@ -37,7 +38,11 @@ function loadEnvModule(options: LoadEnvOptions) {
           'http://10.0.2.2:8081/index.bundle?platform=android',
       },
     },
-    Platform: { OS: 'android', select: (obj: Record<string, unknown>) => obj.android },
+    Platform: {
+      OS: 'android',
+      constants: { Fingerprint: options.fingerprint },
+      select: (obj: Record<string, unknown>) => obj.android,
+    },
   }));
 
   return require('../../../src/core/utils/env') as typeof import('../../../src/core/utils/env');
@@ -87,12 +92,17 @@ describe('env URL normalization', () => {
     expect(env.API_BASE_URL).toBe('http://172.16.0.2:5551/api');
   });
 
-  test('rejects cleartext override in production and keeps HTTPS default', () => {
+  test('rejects cleartext override in production and leaves the URL empty', () => {
     const env = loadEnvModule({
       dev: false,
       apiBaseUrl: 'http://prod.example.com/api',
     });
-    expect(env.API_BASE_URL).toBe('https://your-backend.example.com/api');
+    expect(env.API_BASE_URL).toBe('');
+  });
+
+  test('has no default URL in production', () => {
+    const env = loadEnvModule({ dev: false });
+    expect(env.API_BASE_URL).toBe('');
   });
 
   test('accepts local-network HTTP override in production', () => {
@@ -130,5 +140,23 @@ describe('env URL normalization', () => {
 
     const dev = loadEnvModule({ dev: true });
     expect(dev.isBlockedCleartextUrl('http://example.com/api')).toBe(false);
+  });
+
+  test.each([
+    ['google/sdk_gphone64_arm64/emu64a:16/BE2A/1:userdebug/dev-keys', '10.0.2.2'],
+    ['generic/sdk/generic:9/PSR1/1:userdebug/test-keys', '10.0.2.2'],
+    ['google/panther/panther:16/BP2A/1:user/release-keys', null],
+    [undefined, null],
+  ])('maps localhost to the host machine only on an emulator (%s)', (fingerprint, mapped) => {
+    const env = loadEnvModule({ dev: false, fingerprint });
+    expect(env.normalizeApiBaseUrl('http://localhost:5551')).toBe(
+      `http://${mapped ?? 'localhost'}:5551/api`
+    );
+    expect(env.normalizeApiBaseUrl('http://127.0.0.1:5551')).toBe(
+      `http://${mapped ?? '127.0.0.1'}:5551/api`
+    );
+    expect(env.normalizeApiBaseUrl('http://localhost.example.com')).toBe(
+      'http://localhost.example.com/api'
+    );
   });
 });

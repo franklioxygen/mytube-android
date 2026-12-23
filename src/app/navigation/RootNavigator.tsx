@@ -4,37 +4,50 @@
 
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavigationContainer } from '@react-navigation/native';
+import {
+  DarkTheme,
+  DefaultTheme,
+  NavigationContainer,
+  type Theme,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useAuth } from '../../core/auth/AuthContext';
 import { LoginScreen } from '../../features/auth/screens/LoginScreen';
+import { SidebarProvider } from '../../features/home/context/SidebarContext';
 import { HomeScreen } from '../../features/home/screens/HomeScreen';
 import { VideoDetailScreen } from '../../features/player/screens/VideoDetailScreen';
 import { CollectionsScreen } from '../../features/collections/screens/CollectionsScreen';
 import { CollectionDetailScreen } from '../../features/collections/screens/CollectionDetailScreen';
 import { SettingsScreen } from '../../features/settings/screens/SettingsScreen';
-import { ManageScreen } from '../../features/manage/screens/ManageScreen';
 import { AuthorScreen } from '../../features/author/screens/AuthorScreen';
 import { SearchScreen } from '../../features/search/screens/SearchScreen';
 import { InstructionScreen } from '../../features/instruction/screens/InstructionScreen';
 import { DownloadsScreen } from '../../features/downloads/screens/DownloadsScreen';
 import { SubscriptionsScreen } from '../../features/subscriptions/screens/SubscriptionsScreen';
+import type { PlaybackCarryOver } from '../../features/player/utils/playback';
 import { AppTopBar } from '../components/AppTopBar';
+import { useAppTheme, useThemedStyles, type AppColors } from '../theme';
 
 export type MainStackParamList = {
   Home: undefined;
-  VideoDetail: { videoId: string };
+  VideoDetail: { videoId: string; playback?: PlaybackCarryOver };
   CollectionDetail: { collectionId: string };
   Collections: undefined;
   Settings: undefined;
-  Author: { authorName?: string };
-  Manage: undefined;
+  /** Without an author name: the list of authors. */
+  Author: { authorName?: string } | undefined;
   Downloads: undefined;
   Subscriptions: undefined;
   Search: { query?: string };
   Instruction: undefined;
 };
+
+type ScreenProps<Name extends keyof MainStackParamList> = NativeStackScreenProps<
+  MainStackParamList,
+  Name
+>;
 
 interface RootNavigatorProps {
   onRequestChangeBackendUrl?: () => void;
@@ -43,11 +56,7 @@ interface RootNavigatorProps {
 const Stack = createNativeStackNavigator<MainStackParamList>();
 const renderTopBar = () => <AppTopBar />;
 
-function HomeScreenWrapper({
-  navigation,
-}: {
-  navigation: { navigate: (name: string, params: { videoId: string }) => void };
-}) {
+function HomeScreenWrapper({ navigation }: ScreenProps<'Home'>) {
   return (
     <HomeScreen
       onVideoPress={videoId => navigation.navigate('VideoDetail', { videoId })}
@@ -55,28 +64,23 @@ function HomeScreenWrapper({
   );
 }
 
-function VideoDetailScreenWrapper({
-  route,
-  navigation,
-}: {
-  route: { params: { videoId: string } };
-  navigation: { goBack: () => void; navigate: (s: string, p: object) => void };
-}) {
+function VideoDetailScreenWrapper({ route, navigation }: ScreenProps<'VideoDetail'>) {
   return (
     <VideoDetailScreen
       videoId={route.params.videoId}
       onBack={() => navigation.goBack()}
       onAuthorPress={name => navigation.navigate('Author', { authorName: name })}
-      onVideoPress={id => navigation.navigate('VideoDetail', { videoId: id })}
+      playback={route.params.playback}
+      // Replace, so a chain of Up Next videos does not keep a native player alive
+      // for each one; back still returns to where the first video was opened.
+      onVideoPress={(id, playback) =>
+        navigation.replace('VideoDetail', { videoId: id, playback })
+      }
     />
   );
 }
 
-function CollectionsScreenWrapper({
-  navigation,
-}: {
-  navigation: { navigate: (name: string, params: { collectionId: string }) => void };
-}) {
+function CollectionsScreenWrapper({ navigation }: ScreenProps<'Collections'>) {
   return (
     <CollectionsScreen
       onCollectionPress={id => navigation.navigate('CollectionDetail', { collectionId: id })}
@@ -84,30 +88,11 @@ function CollectionsScreenWrapper({
   );
 }
 
-function AuthorScreenWrapper({
-  route,
-  navigation,
-}: {
-  route: { params: { authorName?: string } };
-  navigation: { navigate: (s: string, p: object) => void };
-}) {
+function AuthorScreenWrapper({ route, navigation }: ScreenProps<'Author'>) {
   return (
     <AuthorScreen
       authorName={route.params?.authorName}
       onVideoPress={videoId => navigation.navigate('VideoDetail', { videoId })}
-    />
-  );
-}
-
-function ManageScreenWrapper({
-  navigation,
-}: {
-  navigation: { navigate: (s: string, p: object) => void };
-}) {
-  return (
-    <ManageScreen
-      onVideoPress={videoId => navigation.navigate('VideoDetail', { videoId })}
-      onCollectionPress={id => navigation.navigate('CollectionDetail', { collectionId: id })}
     />
   );
 }
@@ -128,6 +113,7 @@ function SettingsScreenWrapper() {
 
 function MainStack({ onRequestChangeBackendUrl }: { onRequestChangeBackendUrl?: () => void }) {
   const { t } = useTranslation();
+  const { colors } = useAppTheme();
   const settingsContextValue = React.useMemo(
     () => ({ onChangeBackendUrl: onRequestChangeBackendUrl }),
     [onRequestChangeBackendUrl]
@@ -137,8 +123,8 @@ function MainStack({ onRequestChangeBackendUrl }: { onRequestChangeBackendUrl?: 
       <Stack.Navigator
         screenOptions={{
           header: renderTopBar,
-          headerStyle: { backgroundColor: '#1a1a1a' },
-          headerTintColor: '#fff',
+          headerStyle: { backgroundColor: colors.background },
+          headerTintColor: colors.text,
         }}
       >
       <Stack.Screen
@@ -172,11 +158,6 @@ function MainStack({ onRequestChangeBackendUrl }: { onRequestChangeBackendUrl?: 
         options={{ title: t('author') }}
       />
       <Stack.Screen
-        name="Manage"
-        component={ManageScreenWrapper}
-        options={{ title: t('manage') }}
-      />
-      <Stack.Screen
         name="Downloads"
         component={DownloadsScreen}
         options={{ title: t('downloads') }}
@@ -201,9 +182,37 @@ function MainStack({ onRequestChangeBackendUrl }: { onRequestChangeBackendUrl?: 
   );
 }
 
+/** Paints the area behind and between screens like the screens themselves. */
+function useNavigationTheme(): Theme {
+  const { isDark, colors } = useAppTheme();
+  return React.useMemo(
+    () => ({
+      ...(isDark ? DarkTheme : DefaultTheme),
+      colors: {
+        primary: colors.accent,
+        background: colors.background,
+        card: colors.background,
+        text: colors.text,
+        border: colors.border,
+        notification: colors.danger,
+      },
+    }),
+    [isDark, colors]
+  );
+}
+
 export function RootNavigator({ onRequestChangeBackendUrl }: RootNavigatorProps) {
   const { t } = useTranslation();
-  const { loginRequired, loading, hasValidSession, refreshAuthConfig } = useAuth();
+  const styles = useThemedStyles(makeStyles);
+  const navigationTheme = useNavigationTheme();
+  const {
+    loginRequired,
+    loading,
+    hasValidSession,
+    startupProbeFailed,
+    error,
+    refreshAuthConfig,
+  } = useAuth();
   const showLogin = loginRequired && !hasValidSession;
   const [showSlowStartupHelp, setShowSlowStartupHelp] = React.useState(false);
 
@@ -218,25 +227,29 @@ export function RootNavigator({ onRequestChangeBackendUrl }: RootNavigatorProps)
     return () => clearTimeout(timer);
   }, [loading]);
 
-  if (loading) {
+  if (loading || startupProbeFailed) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.loadingText}>{t('loading')}</Text>
-        {showSlowStartupHelp && (
+        <Text style={styles.loadingText}>
+          {loading ? t('loading') : t('startupFailed')}
+        </Text>
+        {(startupProbeFailed || showSlowStartupHelp) && (
           <>
-            <Text style={styles.helpText}>{t('startupSlow')}</Text>
+            <Text style={styles.helpText}>
+              {loading ? t('startupSlow') : error?.message}
+            </Text>
             <TouchableOpacity
               style={[styles.actionButton, styles.retryButton]}
               onPress={() => { refreshAuthConfig().catch(() => {}); }}
             >
-              <Text style={styles.actionButtonText}>{t('retryStartup')}</Text>
+              <Text style={styles.retryButtonText}>{t('retryStartup')}</Text>
             </TouchableOpacity>
             {onRequestChangeBackendUrl != null && (
               <TouchableOpacity
                 style={[styles.actionButton, styles.secondaryButton]}
                 onPress={onRequestChangeBackendUrl}
               >
-                <Text style={styles.actionButtonText}>{t('changeBackendUrl')}</Text>
+                <Text style={styles.secondaryButtonText}>{t('changeBackendUrl')}</Text>
               </TouchableOpacity>
             )}
           </>
@@ -246,53 +259,63 @@ export function RootNavigator({ onRequestChangeBackendUrl }: RootNavigatorProps)
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer theme={navigationTheme}>
       {showLogin ? (
         <LoginScreen
           onLoginSuccess={() => {}}
           onChangeBackendUrl={onRequestChangeBackendUrl}
         />
       ) : (
-        <MainStack onRequestChangeBackendUrl={onRequestChangeBackendUrl} />
+        // In here, so the sidebar filter of one user is gone when the next logs in.
+        <SidebarProvider>
+          <MainStack onRequestChangeBackendUrl={onRequestChangeBackendUrl} />
+        </SidebarProvider>
       )}
     </NavigationContainer>
   );
 }
 
-const styles = StyleSheet.create({
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#1a1a1a',
-  },
-  loadingText: {
-    color: '#aaa',
-  },
-  helpText: {
-    marginTop: 12,
-    color: '#aaa',
-    textAlign: 'center',
-    paddingHorizontal: 24,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  actionButton: {
-    marginTop: 10,
-    borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    minWidth: 160,
-    alignItems: 'center',
-  },
-  retryButton: {
-    backgroundColor: '#0a7ea4',
-  },
-  secondaryButton: {
-    backgroundColor: '#3a3a3a',
-  },
-  actionButtonText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: colors.background,
+    },
+    loadingText: {
+      color: colors.textSecondary,
+      textAlign: 'center',
+      paddingHorizontal: 24,
+    },
+    helpText: {
+      marginTop: 12,
+      color: colors.textSecondary,
+      textAlign: 'center',
+      paddingHorizontal: 24,
+      fontSize: 13,
+      lineHeight: 18,
+    },
+    actionButton: {
+      marginTop: 10,
+      borderRadius: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      minWidth: 160,
+      alignItems: 'center',
+    },
+    retryButton: {
+      backgroundColor: colors.primary,
+    },
+    secondaryButton: {
+      backgroundColor: colors.controlStrong,
+    },
+    retryButtonText: {
+      color: colors.onPrimary,
+      fontWeight: '600',
+    },
+    secondaryButtonText: {
+      color: colors.text,
+      fontWeight: '600',
+    },
+  });

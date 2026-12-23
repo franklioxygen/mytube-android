@@ -37,6 +37,8 @@ For local development, the app defaults to `http://10.0.2.2:5551/api` — the em
 .env.production     # for release builds
 ```
 
+Both files are gitignored and optional. `react-native-config` reads them at build time, so rebuild the app after a change. In `.env.production`, leave out `API_BASE_URL` (or the whole file) unless you want the setup screen prefilled with your address.
+
 The user can still override the URL on first launch via the in-app setup screen.
 
 ---
@@ -83,7 +85,42 @@ cd android
 ./gradlew :app:assembleRelease
 ```
 
-The signed APK lands in `android/app/build/outputs/apk/release/`. By default the release build is signed with the debug keystore (see `android/app/build.gradle`); for a public release you should generate your own keystore and update the `signingConfigs` block.
+The APK lands in `android/app/build/outputs/apk/release/`. It contains ARM libraries only (`armeabi-v7a`, `arm64-v8a`), so use a debug build on x86 emulators.
+
+Without a release key, the build prints a warning and signs with the debug key. That key is public, so don't distribute the result.
+
+### Release signing
+
+1. Generate a keystore once and keep it outside the repo. Back it up: if you lose it, users can't update without uninstalling.
+
+   ```sh
+   keytool -genkeypair -v -keystore ~/mytube-release.keystore -alias mytube \
+     -keyalg RSA -keysize 4096 -validity 10000
+   ```
+
+   `keytool` creates a PKCS12 keystore, where the key password is the same as the store password.
+
+2. For local release builds, add these to `~/.gradle/gradle.properties` (or set environment variables with the same names):
+
+   ```
+   MYTUBE_RELEASE_STORE_FILE=/absolute/path/to/mytube-release.keystore
+   MYTUBE_RELEASE_STORE_PASSWORD=...
+   MYTUBE_RELEASE_KEY_ALIAS=mytube
+   MYTUBE_RELEASE_KEY_PASSWORD=...
+   ```
+
+3. For the **Release APK** workflow, add these repository secrets (GitHub → Settings → Secrets and variables → Actions). The workflow fails if any is missing.
+
+   | Secret | Value |
+   |--------|-------|
+   | `MYTUBE_RELEASE_KEYSTORE_BASE64` | The keystore file, base64-encoded: `base64 < ~/mytube-release.keystore` |
+   | `MYTUBE_RELEASE_STORE_PASSWORD` | Keystore password |
+   | `MYTUBE_RELEASE_KEY_ALIAS` | Key alias, `mytube` in the example above |
+   | `MYTUBE_RELEASE_KEY_PASSWORD` | Key password |
+
+Android won't install an update signed with a different key. Releases up to 0.0.8 used the debug key, so existing installs must be uninstalled once when the signature changes.
+
+### Tagged release
 
 For a versioned release with automatic tagging:
 
@@ -92,7 +129,7 @@ For a versioned release with automatic tagging:
 ./release.sh 1.2.0        # set explicit version
 ```
 
-`release.sh` requires a clean working tree on the `main` branch.
+`release.sh` requires a clean working tree on the `main` branch. The pushed tag starts the workflow, which checks that the tag matches the `package.json` version and runs lint, typecheck and tests before building.
 
 ---
 
@@ -100,14 +137,16 @@ For a versioned release with automatic tagging:
 
 ```
 src/
-├── app/              # navigation, providers, top-level layout
+├── app/              # navigation, providers, theme, i18n, shared components
 ├── core/
 │   ├── api/          # HTTP client, endpoints, error/unwrap helpers
 │   ├── auth/         # AuthContext, passkey, role storage
 │   ├── config/       # runtime config (backend URL storage)
 │   ├── repositories/ # query-keyed wrappers over endpoint modules
+│   ├── storage/      # MMKV-backed key-value storage
 │   └── utils/        # env, duration, layout, polling, etc.
 ├── features/         # screens by feature (player, home, auth, settings, ...)
+├── hooks/            # hooks shared by several screens
 └── types/            # shared TypeScript model definitions
 android/              # native Android project (Gradle, AGP, Kotlin)
 documents/            # docs (you are here)
@@ -123,6 +162,7 @@ npm run start         # start Metro by itself
 npm run typecheck     # tsc --noEmit
 npm run lint          # eslint .
 npm test              # jest
+npm test -- --coverage  # as in CI; fails below the thresholds in jest.config.js
 ```
 
 ---

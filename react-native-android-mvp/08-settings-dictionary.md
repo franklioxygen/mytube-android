@@ -19,9 +19,7 @@ Response note:
 - `admin`: full read/write for whitelisted settings.
 - `visitor`:
   - `GET /api/settings` allowed.
-  - `PATCH /api/settings` allowed only when body contains only:
-    - `cloudflaredTunnelEnabled`
-    - `cloudflaredToken`
+  - `PATCH /api/settings` rejected with `403`. This includes the Cloudflare tunnel keys, which older backends let visitors write; the app hides them from visitors.
 - unauthenticated:
   - if `loginEnabled=true`: blocked for `/api/settings`.
   - if `loginEnabled=false`: allowed.
@@ -44,7 +42,6 @@ Response note:
 
 - `admin RW`: admin read/write
 - `visitor R`: visitor read-only
-- `visitor RW*`: visitor write only under Cloudflare-only body rule
 - `computed`: response-only field, not writable
 
 ## 4.1 Auth and Access
@@ -95,8 +92,8 @@ Response note:
 
 | Field | Type | Unit / Format | Default | Impact Scope | R/W | Notes |
 |---|---|---|---|---|---|---|
-| `cloudflaredTunnelEnabled` | boolean | flag | unset (`false`) | Cloudflared process control | admin RW, visitor RW* | May start/stop/restart tunnel service. |
-| `cloudflaredToken` | string | token string | unset | Cloudflared named tunnel auth | admin RW, visitor RW* | Empty can imply quick tunnel mode. |
+| `cloudflaredTunnelEnabled` | boolean | flag | unset (`false`) | Cloudflared process control | admin RW, visitor R | May start/stop/restart tunnel service. |
+| `cloudflaredToken` | string | token string | unset | Cloudflared named tunnel auth | admin RW | Not returned to visitors. Empty can imply quick tunnel mode. |
 | `allowedHosts` | string | comma-separated hosts | unset | frontend dev server allowed hosts (`VITE_ALLOWED_HOSTS`) | admin RW, visitor R | Backend writes to `frontend/.env.local` best-effort when changed. |
 
 ## 4.5 UI and Presentation

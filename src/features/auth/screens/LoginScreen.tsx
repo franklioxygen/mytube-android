@@ -19,6 +19,7 @@ import {
   Image,
   ScrollView,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../../core/auth/AuthContext';
 import {
   createPasskeyAssertion,
@@ -26,6 +27,7 @@ import {
   isPasskeySupported,
 } from '../../../core/auth/passkey';
 import { AuthRepository } from '../../../core/repositories';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
 
 type LoginMode = 'admin' | 'visitor';
 
@@ -36,6 +38,9 @@ interface LoginScreenProps {
 
 export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenProps) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isTablet = width >= 600;
 
@@ -57,6 +62,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const [waitUntil, setWaitUntil] = useState(0);
   const [countdown, setCountdown] = useState(0);
   const [hasPasskeys, setHasPasskeys] = useState<boolean>(false);
   const [passkeyStatusLoaded, setPasskeyStatusLoaded] = useState(false);
@@ -68,23 +74,23 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
 
   useEffect(() => {
     if (waitTimeMs == null || waitTimeMs <= 0) return;
-    const next = Math.ceil(waitTimeMs / 1000);
-    setCountdown(prev => Math.max(prev, next));
+    const next = Date.now() + waitTimeMs;
+    setWaitUntil(prev => Math.max(prev, next));
   }, [waitTimeMs]);
 
   useEffect(() => {
-    if (countdown <= 0) return;
+    // Timers pause in the background, so count against the clock.
+    const secondsLeft = () =>
+      Math.max(0, Math.ceil((waitUntil - Date.now()) / 1000));
+    setCountdown(secondsLeft());
+    if (secondsLeft() === 0) return;
     const timerId = setInterval(() => {
-      setCountdown(prev => {
-        if (prev <= 1) {
-          clearInterval(timerId);
-          return 0;
-        }
-        return prev - 1;
-      });
+      const next = secondsLeft();
+      setCountdown(next);
+      if (next === 0) clearInterval(timerId);
     }, 1000);
     return () => clearInterval(timerId);
-  }, [countdown]);
+  }, [waitUntil]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -114,7 +120,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
 
   const handlePasskeyPress = useCallback(async () => {
     if (!passkeySupported) {
-      Alert.alert('Passkey sign-in', 'Passkey is not supported in this app/runtime.');
+      Alert.alert(t('auth:passkeyTitle'), t('auth:passkeyNotSupported'));
       return;
     }
     setPasskeyLoading(true);
@@ -126,22 +132,50 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
       if (ok) {
         onLoginSuccess();
       } else {
-        Alert.alert('Passkey sign-in failed', 'Please try again.');
+        Alert.alert(t('auth:passkeyFailedTitle'), t('auth:passkeyFailedMessage'));
       }
     } catch (e) {
       if (isPasskeyClientError(e)) {
-        Alert.alert('Passkey sign-in', e.message);
+        const message =
+          e.code === 'PASSKEY_CANCELLED'
+            ? t('auth:passkeyCancelled')
+            : e.code === 'PASSKEY_NOT_SUPPORTED'
+            ? t('auth:passkeyNotSupported')
+            : e.message;
+        Alert.alert(t('auth:passkeyTitle'), message);
       } else {
         const err = e as { message?: string };
-        Alert.alert('Passkey error', err.message ?? 'Could not complete passkey sign-in');
+        Alert.alert(t('auth:passkeyErrorTitle'), err.message ?? t('auth:passkeyErrorFallback'));
       }
     } finally {
       setPasskeyLoading(false);
     }
-  }, [startPasskeyAuth, loginWithPasskey, onLoginSuccess, clearError, passkeySupported]);
+  }, [startPasskeyAuth, loginWithPasskey, onLoginSuccess, clearError, passkeySupported, t]);
+
+  const handleModeChange = (nextMode: LoginMode) => {
+    if (nextMode === mode) return;
+    setMode(nextMode);
+    setPassword('');
+    clearError();
+  };
+
+  const handleChangeBackendUrl = () => {
+    Alert.alert(
+      t('auth:changeBackendTitle'),
+      t('auth:changeBackendMessage'),
+      [
+        { text: t('actionCancel'), style: 'cancel' },
+        {
+          text: t('auth:changeBackendConfirm'),
+          style: 'destructive',
+          onPress: onChangeBackendUrl,
+        },
+      ]
+    );
+  };
 
   const handleSubmit = async () => {
-    if (!password.trim() || countdown > 0) return;
+    if (!password.trim() || countdown > 0 || submitting) return;
     setSubmitting(true);
     clearError();
     const ok =
@@ -156,19 +190,19 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
     passwordEnabled?.visitorUserEnabled ?? passwordEnabled?.isVisitorPasswordSet ?? false;
   const passwordAllowed =
     passwordEnabled?.passwordLoginAllowed ?? passwordEnabled?.enabled ?? true;
-  const websiteName = passwordEnabled?.websiteName ?? 'MyTube';
+  const websiteName = passwordEnabled?.websiteName?.trim() || 'MyTube';
 
   const showPasskeyButton =
     passkeyStatusLoaded && hasPasskeys && passkeySupported;
   const showPasskeyUnsupported =
-    passkeyStatusLoaded && hasPasskeys && !passkeySupported;
+    passwordAllowed && passkeyStatusLoaded && hasPasskeys && !passkeySupported;
   const showSecondarySection =
     showPasskeyButton || showPasskeyUnsupported || onChangeBackendUrl != null;
 
   if (authConfigLoading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color={CYAN} />
+        <ActivityIndicator size="large" color={colors.brandText} />
         <Text style={styles.loadingText}>{t('loading')}</Text>
       </View>
     );
@@ -176,7 +210,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
 
   return (
     <KeyboardAvoidingView
-      style={styles.root}
+      style={[styles.root, { paddingTop: insets.top }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
@@ -201,29 +235,31 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
           {/* Sign in heading */}
           <View style={styles.headingRow}>
             <Text style={styles.lockIcon}>🔒</Text>
-            <Text style={styles.headingText}>Sign in</Text>
+            <Text style={styles.headingText}>{t('auth:signIn')}</Text>
           </View>
 
           {/* Tabs */}
-          {visitorEnabled && (
+          {passwordAllowed && visitorEnabled && (
             <View style={styles.tabs}>
               <TouchableOpacity
                 style={styles.tab}
-                onPress={() => setMode('admin')}
+                onPress={() => handleModeChange('admin')}
+                disabled={submitting}
                 activeOpacity={0.7}
               >
                 <Text style={[styles.tabText, mode === 'admin' && styles.tabTextActive]}>
-                  ADMIN
+                  {t('auth:tabAdmin')}
                 </Text>
                 {mode === 'admin' && <View style={styles.tabUnderline} />}
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.tab}
-                onPress={() => setMode('visitor')}
+                onPress={() => handleModeChange('visitor')}
+                disabled={submitting}
                 activeOpacity={0.7}
               >
                 <Text style={[styles.tabText, mode === 'visitor' && styles.tabTextActive]}>
-                  VISITOR USER
+                  {t('auth:tabVisitor')}
                 </Text>
                 {mode === 'visitor' && <View style={styles.tabUnderline} />}
               </TouchableOpacity>
@@ -236,19 +272,26 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
               <View style={styles.inputWrapper}>
                 <TextInput
                   style={styles.input}
-                  placeholder="Password *"
-                  placeholderTextColor="#555"
+                  placeholder={t('auth:passwordPlaceholder')}
+                  placeholderTextColor={colors.textFaint}
                   secureTextEntry={!showPassword}
                   value={password}
                   onChangeText={setPassword}
                   editable={countdown === 0}
                   autoCapitalize="none"
                   autoCorrect={false}
+                  autoComplete="current-password"
+                  returnKeyType="go"
+                  onSubmitEditing={handleSubmit}
                 />
                 <TouchableOpacity
                   style={styles.eyeButton}
                   onPress={() => setShowPassword(v => !v)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showPassword ? t('auth:hidePassword') : t('auth:showPassword')
+                  }
                 >
                   <Text style={styles.eyeIcon}>{showPassword ? '🙈' : '👁'}</Text>
                 </TouchableOpacity>
@@ -259,7 +302,9 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
               )}
 
               {countdown > 0 && (
-                <Text style={styles.countdownText}>Retry in {countdown}s</Text>
+                <Text style={styles.countdownText}>
+                  {t('auth:retryIn', { seconds: countdown })}
+                </Text>
               )}
 
               {/* Sign in button */}
@@ -273,14 +318,18 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
                 activeOpacity={0.8}
               >
                 {submitting ? (
-                  <ActivityIndicator color="#000" />
+                  <ActivityIndicator color={colors.onBrand} />
                 ) : (
-                  <Text style={styles.signInButtonText}>Sign in</Text>
+                  <Text style={styles.signInButtonText}>{t('auth:signIn')}</Text>
                 )}
               </TouchableOpacity>
             </>
           ) : (
-            <Text style={styles.hint}>Password login is disabled on this server.</Text>
+            <Text style={styles.notice}>
+              {passkeySupported
+                ? t('auth:passwordLoginDisabled')
+                : t('auth:signInImpossible')}
+            </Text>
           )}
 
           {/* Secondary actions */}
@@ -288,7 +337,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
             <>
               <View style={styles.dividerRow}>
                 <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>OR</Text>
+                <Text style={styles.dividerText}>{t('auth:or')}</Text>
                 <View style={styles.dividerLine} />
               </View>
 
@@ -300,30 +349,28 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
                   activeOpacity={0.7}
                 >
                   {passkeyLoading ? (
-                    <ActivityIndicator color={CYAN} size="small" />
+                    <ActivityIndicator color={colors.brandText} size="small" />
                   ) : (
                     <>
                       <Text style={styles.outlinedButtonIcon}>🖐</Text>
-                      <Text style={styles.outlinedButtonText}>Login with Passkey</Text>
+                      <Text style={styles.outlinedButtonText}>{t('auth:passkeyLogin')}</Text>
                     </>
                   )}
                 </TouchableOpacity>
               )}
 
               {showPasskeyUnsupported && (
-                <Text style={styles.hint}>
-                  Passkeys are enabled on this server, but this app/runtime does not support passkeys.
-                </Text>
+                <Text style={styles.hint}>{t('auth:passkeysUnsupportedHint')}</Text>
               )}
 
               {onChangeBackendUrl != null && (
                 <TouchableOpacity
                   style={styles.outlinedButton}
-                  onPress={onChangeBackendUrl}
+                  onPress={handleChangeBackendUrl}
                   activeOpacity={0.7}
                 >
                   <Text style={styles.outlinedButtonIcon}>⚙</Text>
-                  <Text style={styles.outlinedButtonText}>Change Backend URL</Text>
+                  <Text style={styles.outlinedButtonText}>{t('changeBackendUrl')}</Text>
                 </TouchableOpacity>
               )}
             </>
@@ -334,207 +381,212 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
   );
 }
 
-const CYAN = '#00d9ff';
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: colors.authBackground,
+    },
+    scroll: {
+      flexGrow: 1,
+      justifyContent: 'center',
+      padding: 24,
+    },
+    scrollTablet: {
+      alignItems: 'center',
+    },
+    inner: {
+      width: '100%',
+    },
+    innerTablet: {
+      maxWidth: 480,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: colors.authBackground,
+    },
+    loadingText: {
+      color: colors.textSecondary,
+      marginTop: 12,
+    },
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: '#000',
-  },
-  scroll: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: 24,
-  },
-  scrollTablet: {
-    alignItems: 'center',
-  },
-  inner: {
-    width: '100%',
-  },
-  innerTablet: {
-    maxWidth: 480,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#000',
-  },
-  loadingText: {
-    color: '#aaa',
-    marginTop: 12,
-  },
+    // Logo + app name
+    logoRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 32,
+      gap: 10,
+    },
+    logoImg: {
+      width: 48,
+      height: 48,
+    },
+    appName: {
+      fontSize: 32,
+      fontWeight: '700',
+      color: colors.text,
+    },
 
-  // Logo + app name
-  logoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 32,
-    gap: 10,
-  },
-  logoImg: {
-    width: 48,
-    height: 48,
-  },
-  appName: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#fff',
-  },
+    // Heading
+    headingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 28,
+      gap: 10,
+    },
+    lockIcon: {
+      fontSize: 24,
+    },
+    headingText: {
+      fontSize: 28,
+      fontWeight: '600',
+      color: colors.text,
+    },
 
-  // Heading
-  headingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 28,
-    gap: 10,
-  },
-  lockIcon: {
-    fontSize: 24,
-  },
-  headingText: {
-    fontSize: 28,
-    fontWeight: '600',
-    color: '#fff',
-  },
+    // Tabs
+    tabs: {
+      flexDirection: 'row',
+      marginBottom: 24,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.borderFaint,
+    },
+    tab: {
+      flex: 1,
+      alignItems: 'center',
+      paddingBottom: 12,
+    },
+    tabText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.textFaint,
+      letterSpacing: 0.5,
+    },
+    tabTextActive: {
+      color: colors.brandText,
+    },
+    tabUnderline: {
+      position: 'absolute',
+      bottom: -1,
+      left: 0,
+      right: 0,
+      height: 2,
+      backgroundColor: colors.brandText,
+      borderRadius: 1,
+    },
 
-  // Tabs
-  tabs: {
-    flexDirection: 'row',
-    marginBottom: 24,
-    borderBottomWidth: 1,
-    borderBottomColor: '#222',
-  },
-  tab: {
-    flex: 1,
-    alignItems: 'center',
-    paddingBottom: 12,
-  },
-  tabText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#555',
-    letterSpacing: 0.5,
-  },
-  tabTextActive: {
-    color: CYAN,
-  },
-  tabUnderline: {
-    position: 'absolute',
-    bottom: -1,
-    left: 0,
-    right: 0,
-    height: 2,
-    backgroundColor: CYAN,
-    borderRadius: 1,
-  },
+    // Password input
+    inputWrapper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      marginBottom: 8,
+      backgroundColor: colors.authInput,
+    },
+    input: {
+      flex: 1,
+      paddingHorizontal: 16,
+      paddingVertical: 16,
+      fontSize: 16,
+      color: colors.text,
+    },
+    eyeButton: {
+      paddingHorizontal: 14,
+      paddingVertical: 14,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    eyeIcon: {
+      fontSize: 18,
+    },
 
-  // Password input
-  inputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#333',
-    borderRadius: 10,
-    marginBottom: 8,
-    backgroundColor: '#0d0d0d',
-  },
-  input: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    fontSize: 16,
-    color: '#fff',
-  },
-  eyeButton: {
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  eyeIcon: {
-    fontSize: 18,
-  },
+    errorText: {
+      color: colors.error,
+      marginBottom: 8,
+      fontSize: 14,
+    },
+    countdownText: {
+      color: colors.warning,
+      marginBottom: 8,
+      fontSize: 14,
+    },
 
-  errorText: {
-    color: '#f66',
-    marginBottom: 8,
-    fontSize: 14,
-  },
-  countdownText: {
-    color: '#fa0',
-    marginBottom: 8,
-    fontSize: 14,
-  },
+    // Sign in button
+    signInButton: {
+      backgroundColor: colors.brand,
+      borderRadius: 50,
+      paddingVertical: 18,
+      alignItems: 'center',
+      marginTop: 16,
+    },
+    signInButtonDisabled: {
+      opacity: 0.5,
+    },
+    signInButtonText: {
+      color: colors.onBrand,
+      fontSize: 17,
+      fontWeight: '700',
+      letterSpacing: 0.3,
+    },
 
-  // Sign in button
-  signInButton: {
-    backgroundColor: CYAN,
-    borderRadius: 50,
-    paddingVertical: 18,
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  signInButtonDisabled: {
-    opacity: 0.5,
-  },
-  signInButtonText: {
-    color: '#000',
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
+    // OR divider
+    dividerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginVertical: 24,
+      gap: 12,
+    },
+    dividerLine: {
+      flex: 1,
+      height: 1,
+      backgroundColor: colors.borderFaint,
+    },
+    dividerText: {
+      color: colors.textFaint,
+      fontSize: 13,
+      fontWeight: '600',
+      letterSpacing: 1,
+    },
 
-  // OR divider
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 24,
-    gap: 12,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: '#222',
-  },
-  dividerText: {
-    color: '#555',
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 1,
-  },
+    // Outlined buttons (passkey, backend url)
+    outlinedButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingVertical: 16,
+      marginBottom: 12,
+      gap: 10,
+    },
+    outlinedButtonDisabled: {
+      opacity: 0.5,
+    },
+    outlinedButtonIcon: {
+      fontSize: 18,
+    },
+    outlinedButtonText: {
+      color: colors.brandText,
+      fontSize: 15,
+      fontWeight: '600',
+    },
 
-  // Outlined buttons (passkey, backend url)
-  outlinedButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#333',
-    borderRadius: 10,
-    paddingVertical: 16,
-    marginBottom: 12,
-    gap: 10,
-  },
-  outlinedButtonDisabled: {
-    opacity: 0.5,
-  },
-  outlinedButtonIcon: {
-    fontSize: 18,
-  },
-  outlinedButtonText: {
-    color: CYAN,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-
-  hint: {
-    color: '#555',
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 16,
-  },
-});
+    notice: {
+      color: colors.textSecondary,
+      fontSize: 15,
+      lineHeight: 22,
+      textAlign: 'center',
+    },
+    hint: {
+      color: colors.textFaint,
+      fontSize: 12,
+      textAlign: 'center',
+      marginTop: 16,
+    },
+  });

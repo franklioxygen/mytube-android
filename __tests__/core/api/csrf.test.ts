@@ -190,8 +190,11 @@ describe('CSRF token handling', () => {
     });
     backend.restart();
     backend.loggedIn = true;
+    const sent = new Promise<void>(resolve => {
+      backend.onRequest = () => resolve();
+    });
     const slow = apiGet('/videos');
-    await new Promise<void>(resolve => setImmediate(() => resolve()));
+    await sent;
     backend.cookie = null; // the second read was sent before the first answered
     await apiGet('/collections');
     finishBody();
@@ -312,6 +315,21 @@ describe('CSRF token handling', () => {
         'GET /settings/password-enabled',
         'POST /settings/logout',
       ]);
+    });
+
+    test('sends nothing to a public http:// backend in release builds', async () => {
+      const globals = globalThis as { __DEV__?: boolean };
+      const originalDev = globals.__DEV__;
+      globals.__DEV__ = false;
+      try {
+        await bestEffortLogoutFromBaseUrl('http://example.com/api');
+        expect(backend.sent).toEqual([]);
+
+        await bestEffortLogoutFromBaseUrl('http://192.168.1.5:5551/api');
+        expect(backend.sent.length).toBeGreaterThan(0);
+      } finally {
+        globals.__DEV__ = originalDev;
+      }
     });
 
     test('does not throw when the old backend is unreachable', async () => {

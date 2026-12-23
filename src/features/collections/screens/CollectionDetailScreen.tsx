@@ -9,32 +9,30 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
-  Image,
   ActivityIndicator,
+  Alert,
   useWindowDimensions,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { CollectionRepository, collectionQueryKeys } from '../../../core/repositories';
-import { VideoRepository, videoQueryKeys } from '../../../core/repositories';
-import { getThumbnailUrl } from '../../../core/utils/mediaUrl';
+import { VideoCard } from '../../../app/components/VideoCard';
 import { getVideoCardColumns } from '../../../core/utils/layout';
+import { useVisibleVideos } from '../../../hooks/useVisibleVideos';
 import { useAuth } from '../../../core/auth/AuthContext';
 import { canMutate } from '../../../core/utils/roleGate';
 import { useSnackbar } from '../../../app/providers';
 import type { MainStackParamList } from '../../../app/navigation/RootNavigator';
+import { useThemedStyles, type AppColors } from '../../../app/theme';
 import type { Video } from '../../../types';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'CollectionDetail'>;
 
-/** Visitor cannot see videos with visibility=0 (hidden). */
-function filterVisibleForRole(videos: Video[], role: 'admin' | 'visitor' | null): Video[] {
-  if (role !== 'visitor') return videos;
-  return videos.filter(v => v.visibility !== 0);
-}
-
 export function CollectionDetailScreen({ route }: Props) {
+  const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
   const navigation = useNavigation<Props['navigation']>();
   const { width, height } = useWindowDimensions();
   const numColumns = getVideoCardColumns(width, height);
@@ -50,16 +48,16 @@ export function CollectionDetailScreen({ route }: Props) {
       CollectionRepository.updateCollection(collectionId, { videoId, action: 'remove' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: collectionQueryKeys.all });
-      show('Removed from collection.');
+      show(t('collections:removed'));
     },
     onError: (err: { message?: string }) => {
-      showError(err.message ?? 'Failed to remove from collection');
+      showError(err.message ?? t('collections:removeFailed'));
     },
   });
 
   const {
     data: collections = [],
-    isLoading: collectionsLoading,
+    isPending: collectionsLoading,
     isRefetching: collectionsRefreshing,
     error: collectionsError,
     refetch: refetchCollections,
@@ -71,15 +69,12 @@ export function CollectionDetailScreen({ route }: Props) {
 
   const {
     data: videos = [],
-    isLoading: videosLoading,
+    isPending: videosLoading,
+    isLoadingError: videosFailed,
     isRefetching: videosRefreshing,
     error: videosError,
     refetch: refetchVideos,
-  } = useQuery({
-    queryKey: videoQueryKeys.all,
-    queryFn: () => VideoRepository.getVideos(),
-    select: list => (Array.isArray(list) ? list : []),
-  });
+  } = useVisibleVideos();
 
   const collection = useMemo(
     () => collections.find(c => c.id === collectionId) ?? null,
@@ -89,18 +84,14 @@ export function CollectionDetailScreen({ route }: Props) {
   const displayVideos = useMemo(() => {
     if (!collection?.videos?.length) return [];
     const videoMap = new Map(videos.map(v => [v.id, v]));
-    const visible = filterVisibleForRole(videos, role);
-    const visibleIds = new Set(visible.map(v => v.id));
     const ordered: Video[] = [];
     for (const id of collection.videos) {
       const v = videoMap.get(id);
-      if (v != null && visibleIds.has(id)) ordered.push(v);
+      if (v != null) ordered.push(v);
     }
     return ordered;
-  }, [collection, videos, role]);
+  }, [collection, videos]);
 
-  const loading =
-    (collectionsLoading && collections.length === 0) || (videosLoading && videos.length === 0);
   const refreshing = collectionsRefreshing || videosRefreshing;
   const refetch = useCallback(() => {
     refetchCollections();
@@ -109,11 +100,11 @@ export function CollectionDetailScreen({ route }: Props) {
 
   const collectionsErrorMsg =
     collectionsError != null
-      ? (collectionsError as { message?: string }).message ?? 'Failed to load collections'
+      ? (collectionsError as { message?: string }).message ?? t('collections:loadFailed')
       : null;
   const videosErrorMsg =
     videosError != null
-      ? (videosError as { message?: string }).message ?? 'Failed to load videos'
+      ? (videosError as { message?: string }).message ?? t('collections:loadVideosFailed')
       : null;
   const errorMessage = collectionsErrorMsg ?? videosErrorMsg;
 
@@ -124,74 +115,68 @@ export function CollectionDetailScreen({ route }: Props) {
     [navigation]
   );
 
-  const renderItem = useCallback(
-    ({ item }: { item: Video }) => {
-      const thumb = getThumbnailUrl(item);
-      return (
-        <View style={[styles.cardWrap, isGrid && styles.cardWrapGrid]}>
-          <View style={styles.card}>
-            <TouchableOpacity
-              style={styles.cardTouchable}
-              onPress={() => onVideoPress(item.id)}
-              activeOpacity={0.7}
-            >
-              {thumb ? (
-                <Image source={{ uri: thumb }} style={styles.thumb} />
-              ) : (
-                <View style={[styles.thumb, styles.thumbPlaceholder]}>
-                  <Text style={styles.thumbPlaceholderText}>No thumb</Text>
-                </View>
-              )}
-              <View style={styles.info}>
-                <Text style={styles.cardTitle} numberOfLines={2}>
-                  {item.title}
-                </Text>
-                {item.author != null && (
-                  <Text style={styles.author} numberOfLines={1}>
-                    {item.author}
-                  </Text>
-                )}
-                {item.duration != null && (
-                  <Text style={styles.meta}>{item.duration}</Text>
-                )}
-              </View>
-            </TouchableOpacity>
-            {canEdit && (
-              <TouchableOpacity
-                style={styles.removeBtn}
-                onPress={() => removeMutation.mutate(item.id)}
-                disabled={removeMutation.isPending}
-                accessibilityLabel="Remove from collection"
-              >
-                <Text style={styles.removeBtnText}>
-                  {removeMutation.isPending ? '…' : 'Remove'}
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
+  const removingVideoId = removeMutation.isPending ? removeMutation.variables : null;
+  const removeVideo = removeMutation.mutate;
+  const confirmRemove = useCallback(
+    (video: Video) => {
+      Alert.alert(
+        t('collections:removeFromCollection'),
+        t('collections:removeMessage', { title: video.title }),
+        [
+          { text: t('actionCancel'), style: 'cancel' },
+          {
+            text: t('collections:remove'),
+            style: 'destructive',
+            onPress: () => removeVideo(video.id),
+          },
+        ]
       );
     },
-    [onVideoPress, canEdit, removeMutation, isGrid]
+    [removeVideo, t]
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: Video }) => (
+      <VideoCard
+        video={item}
+        onPress={onVideoPress}
+        isGrid={isGrid}
+        action={
+          canEdit ? (
+            <TouchableOpacity
+              style={styles.removeBtn}
+              onPress={() => confirmRemove(item)}
+              disabled={removingVideoId != null}
+              accessibilityLabel={t('collections:removeFromCollection')}
+            >
+              <Text style={styles.removeBtnText}>
+                {removingVideoId === item.id ? '…' : t('collections:remove')}
+              </Text>
+            </TouchableOpacity>
+          ) : null
+        }
+      />
+    ),
+    [onVideoPress, canEdit, confirmRemove, removingVideoId, isGrid, styles, t]
   );
 
   const keyExtractor = useCallback((item: Video) => item.id, []);
 
-  if (loading && !collection) {
+  if (collectionsLoading) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" />
-        <Text style={styles.loadingText}>Loading…</Text>
+        <Text style={styles.loadingText}>{t('loading')}</Text>
       </View>
     );
   }
 
-  if (errorMessage != null && !collection && collections.length === 0) {
+  if (!collection && collectionsErrorMsg != null) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.errorText}>{errorMessage}</Text>
+        <Text style={styles.errorText}>{collectionsErrorMsg}</Text>
         <TouchableOpacity style={styles.retryButton} onPress={refetch}>
-          <Text style={styles.retryButtonText}>Retry</Text>
+          <Text style={styles.retryButtonText}>{t('actionRetry')}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -200,12 +185,12 @@ export function CollectionDetailScreen({ route }: Props) {
   if (!collection) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.emptyText}>Collection not found.</Text>
+        <Text style={styles.emptyText}>{t('collections:notFound')}</Text>
       </View>
     );
   }
 
-  if (displayVideos.length === 0) {
+  if (videosLoading || videosFailed) {
     return (
       <View style={styles.container}>
         <View style={styles.header}>
@@ -214,7 +199,19 @@ export function CollectionDetailScreen({ route }: Props) {
           </Text>
         </View>
         <View style={styles.centered}>
-          <Text style={styles.emptyText}>No videos in this collection.</Text>
+          {videosFailed ? (
+            <>
+              <Text style={styles.errorText}>{videosErrorMsg}</Text>
+              <TouchableOpacity style={styles.retryButton} onPress={refetch}>
+                <Text style={styles.retryButtonText}>{t('actionRetry')}</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <ActivityIndicator size="large" />
+              <Text style={styles.loadingText}>{t('loading')}</Text>
+            </>
+          )}
         </View>
       </View>
     );
@@ -235,6 +232,18 @@ export function CollectionDetailScreen({ route }: Props) {
         keyExtractor={keyExtractor}
         contentContainerStyle={styles.list}
         columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}
+        ListHeaderComponent={
+          errorMessage != null ? (
+            <View style={styles.errorBox}>
+              <Text style={styles.errorBoxText}>{t('refreshFailed', { message: errorMessage })}</Text>
+            </View>
+          ) : null
+        }
+        ListEmptyComponent={
+          <View style={styles.centered}>
+            <Text style={styles.emptyText}>{t('collections:emptyVideos')}</Text>
+          </View>
+        }
         refreshing={refreshing}
         onRefresh={refetch}
       />
@@ -242,120 +251,80 @@ export function CollectionDetailScreen({ route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#1a1a1a',
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  loadingText: {
-    color: '#aaa',
-    marginTop: 12,
-  },
-  errorText: {
-    color: '#f66',
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  retryButton: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    backgroundColor: '#0a7ea4',
-    borderRadius: 8,
-  },
-  retryButtonText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  emptyText: {
-    color: '#888',
-    fontSize: 16,
-  },
-  header: {
-    padding: 16,
-    paddingBottom: 8,
-    backgroundColor: '#1a1a1a',
-    borderBottomWidth: 1,
-    borderBottomColor: '#333',
-  },
-  collectionName: {
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: '600',
-  },
-  list: {
-    padding: 16,
-    paddingBottom: 32,
-  },
-  columnWrapper: {
-    justifyContent: 'space-between',
-  },
-  cardWrap: {
-    marginBottom: 12,
-  },
-  cardWrapGrid: {
-    flex: 1,
-    marginHorizontal: 6,
-  },
-  card: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#2a2a2a',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  cardTouchable: {
-    flex: 1,
-    flexDirection: 'row',
-  },
-  removeBtn: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    marginRight: 8,
-    backgroundColor: '#5a2a2a',
-    borderRadius: 8,
-  },
-  removeBtnText: {
-    color: '#fff',
-    fontSize: 13,
-  },
-  thumb: {
-    width: 120,
-    height: 68,
-    backgroundColor: '#333',
-  },
-  thumbPlaceholder: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  thumbPlaceholderText: {
-    color: '#666',
-    fontSize: 12,
-  },
-  info: {
-    flex: 1,
-    padding: 12,
-    justifyContent: 'center',
-  },
-  cardTitle: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  author: {
-    color: '#aaa',
-    fontSize: 14,
-    marginBottom: 2,
-  },
-  meta: {
-    color: '#888',
-    fontSize: 12,
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 24,
+    },
+    loadingText: {
+      color: colors.textSecondary,
+      marginTop: 12,
+    },
+    errorText: {
+      color: colors.error,
+      textAlign: 'center',
+      marginBottom: 16,
+    },
+    errorBox: {
+      backgroundColor: colors.errorSurface,
+      borderRadius: 8,
+      padding: 12,
+      marginBottom: 12,
+    },
+    errorBoxText: {
+      color: colors.onErrorSurface,
+      fontSize: 13,
+    },
+    retryButton: {
+      paddingHorizontal: 24,
+      paddingVertical: 12,
+      backgroundColor: colors.primary,
+      borderRadius: 8,
+    },
+    retryButtonText: {
+      color: colors.onPrimary,
+      fontWeight: '600',
+    },
+    emptyText: {
+      color: colors.textMuted,
+      fontSize: 16,
+    },
+    header: {
+      padding: 16,
+      paddingBottom: 8,
+      backgroundColor: colors.background,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    collectionName: {
+      color: colors.text,
+      fontSize: 20,
+      fontWeight: '600',
+    },
+    list: {
+      padding: 16,
+      paddingBottom: 32,
+      flexGrow: 1,
+    },
+    columnWrapper: {
+      justifyContent: 'space-between',
+    },
+    removeBtn: {
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      marginRight: 8,
+      backgroundColor: colors.dangerControlAlt,
+      borderRadius: 8,
+    },
+    removeBtnText: {
+      color: colors.text,
+      fontSize: 13,
+    },
+  });

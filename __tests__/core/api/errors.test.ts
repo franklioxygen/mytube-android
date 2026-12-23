@@ -44,6 +44,16 @@ describe('parseApiError', () => {
     expect(error.code).toBe('RATE_LIMIT');
     expect(error.retryAfterMs).toBe(120000);
   });
+
+  test('parses a Retry-After date, and ignores a value it cannot read', () => {
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-01-01T00:00:00Z'));
+    const retryAfterMs = (value: string) =>
+      parseApiError(429, {}, undefined, value).retryAfterMs;
+    expect(retryAfterMs('Thu, 01 Jan 2026 00:00:30 GMT')).toBe(30000);
+    expect(retryAfterMs('Wed, 31 Dec 2025 23:59:00 GMT')).toBe(0);
+    expect(retryAfterMs('soon')).toBeUndefined();
+    jest.restoreAllMocks();
+  });
 });
 
 describe('shouldRetry', () => {

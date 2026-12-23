@@ -3,10 +3,8 @@
  * Implements 06-state-and-polling.md intervals and compatibility handling.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import {
-  AppState,
-  type AppStateStatus,
   ScrollView,
   RefreshControl,
   View,
@@ -14,22 +12,23 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
-import { useIsFocused } from '@react-navigation/native';
-import type { AppError } from '../../../core/api/client';
+import { useTranslation } from 'react-i18next';
 import { SubscriptionRepository, subscriptionQueryKeys } from '../../../core/repositories';
-import {
-  getJitteredIntervalMs,
-  getPollingRetryDelayMs,
-  shouldRetryPollingError,
-} from '../../../core/utils/polling';
+import { useCanPoll, usePollingQuery } from '../../../core/utils/polling';
+import { useManualRefresh } from '../../../hooks/useManualRefresh';
+import { i18n } from '../../../app/i18n';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
 import type { Subscription, SubscriptionTask } from '../../../types';
 
 type NormalizedTaskStatus = 'active' | 'paused' | 'completed' | 'cancelled' | 'unknown';
 
-function shouldStopPolling(error: AppError | null): boolean {
-  return error?.code === 'UNAUTHENTICATED' || error?.code === 'FORBIDDEN';
-}
+const STATUS_LABEL_KEYS = {
+  active: 'subscriptions:statusActive',
+  paused: 'subscriptions:statusPaused',
+  completed: 'subscriptions:statusCompleted',
+  cancelled: 'subscriptions:statusCancelled',
+  unknown: 'subscriptions:statusUnknown',
+} as const satisfies Record<NormalizedTaskStatus, string>;
 
 function normalizeTaskStatus(status?: string): NormalizedTaskStatus {
   if (status === 'active') return 'active';
@@ -39,124 +38,62 @@ function normalizeTaskStatus(status?: string): NormalizedTaskStatus {
   return 'unknown';
 }
 
-function formatTimestamp(ts?: number): string | null {
+function formatTimestamp(ts?: number | null): string | null {
   if (typeof ts !== 'number' || Number.isNaN(ts) || ts <= 0) return null;
   const ms = ts < 1_000_000_000_000 ? ts * 1000 : ts;
   return new Date(ms).toLocaleString();
 }
 
 function getSubscriptionLabel(item: Subscription): string {
-  return item.authorName ?? item.url ?? item.authorUrl ?? item.playlistUrl ?? item.id;
+  return item.author ?? item.authorUrl ?? item.id;
 }
 
 function getTaskLabel(item: SubscriptionTask): string {
-  return item.playlistName ?? item.author ?? `Task ${item.id}`;
+  return (
+    item.playlistName ??
+    item.author ??
+    i18n.t('subscriptions:untitledTask', { id: item.id })
+  );
 }
 
-function runAsync(task: Promise<unknown>): void {
-  task.catch(() => {});
+function getTaskProgress(item: SubscriptionTask): number | null {
+  if (!item.totalVideos || item.currentVideoIndex == null) return null;
+  return Math.min(100, Math.round((item.currentVideoIndex / item.totalVideos) * 100));
 }
 
 export function SubscriptionsScreen() {
-  const [appState, setAppState] = useState<AppStateStatus>(AppState.currentState);
-  const previousAppStateRef = useRef<AppStateStatus>(AppState.currentState);
-  const isFocused = useIsFocused();
-  const isForeground = appState === 'active';
-  const canPoll = isForeground && isFocused;
+  const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useAppTheme();
+  const canPoll = useCanPoll();
 
-  const tasksQuery = useQuery({
+  const tasksQuery = usePollingQuery({
     queryKey: subscriptionQueryKeys.tasks,
     queryFn: () => SubscriptionRepository.getTasks(),
-    refetchInterval: query => {
-      if (!canPoll) return false;
-      const error = (query.state.error as AppError | null) ?? null;
-      if (shouldStopPolling(error)) return false;
-      if (error?.code === 'RATE_LIMIT') {
-        if (typeof error.retryAfterMs === 'number') {
-          return Math.max(1000, error.retryAfterMs);
-        }
-        return getJitteredIntervalMs(60000);
-      }
-      const tasks = (query.state.data as SubscriptionTask[] | undefined) ?? [];
-      const hasLiveTask = tasks.some(task => {
+    canPoll,
+    getIntervalMs: data => {
+      const hasLiveTask = (data ?? []).some(task => {
         const status = normalizeTaskStatus(task.status);
         return status === 'active' || status === 'paused';
       });
-      return hasLiveTask ? getJitteredIntervalMs(10000) : getJitteredIntervalMs(60000);
+      return hasLiveTask ? 10000 : 60000;
     },
-    retry: (failureCount, error) => {
-      if (!canPoll) return false;
-      const appError = error as unknown as AppError;
-      if (
-        shouldStopPolling(appError) ||
-        appError.code === 'RATE_LIMIT' ||
-        !shouldRetryPollingError(appError)
-      ) {
-        return false;
-      }
-      return failureCount < 5;
-    },
-    retryDelay: getPollingRetryDelayMs,
   });
 
-  const subscriptionsQuery = useQuery({
+  const subscriptionsQuery = usePollingQuery({
     queryKey: subscriptionQueryKeys.all,
     queryFn: () => SubscriptionRepository.getSubscriptions(),
-    refetchInterval: query => {
-      if (!canPoll) return false;
-      const error = (query.state.error as AppError | null) ?? null;
-      if (shouldStopPolling(error)) return false;
-      if (error?.code === 'RATE_LIMIT') {
-        if (typeof error.retryAfterMs === 'number') {
-          return Math.max(1000, error.retryAfterMs);
-        }
-        return getJitteredIntervalMs(60000);
-      }
-      return getJitteredIntervalMs(30000);
-    },
-    retry: (failureCount, error) => {
-      if (!canPoll) return false;
-      const appError = error as unknown as AppError;
-      if (
-        shouldStopPolling(appError) ||
-        appError.code === 'RATE_LIMIT' ||
-        !shouldRetryPollingError(appError)
-      ) {
-        return false;
-      }
-      return failureCount < 5;
-    },
-    retryDelay: getPollingRetryDelayMs,
+    canPoll,
+    getIntervalMs: () => 30000,
   });
   const refetchTasks = tasksQuery.refetch;
   const refetchSubscriptions = subscriptionsQuery.refetch;
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', nextState => {
-      const prev = previousAppStateRef.current;
-      previousAppStateRef.current = nextState;
-      setAppState(nextState);
-      if (prev !== 'active' && nextState === 'active' && isFocused) {
-        runAsync(refetchTasks());
-        runAsync(refetchSubscriptions());
-      }
-    });
-    return () => subscription.remove();
-  }, [refetchTasks, refetchSubscriptions, isFocused]);
-
-  useEffect(() => {
-    if (!canPoll) return;
-    runAsync(refetchTasks());
-    runAsync(refetchSubscriptions());
-  }, [canPoll, refetchTasks, refetchSubscriptions]);
 
   const tasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data]);
   const subscriptions = useMemo(
     () => subscriptionsQuery.data ?? [],
     [subscriptionsQuery.data]
   );
-  const refreshing = tasksQuery.isRefetching || subscriptionsQuery.isRefetching;
-  const loading = tasksQuery.isLoading && subscriptionsQuery.isLoading;
 
   const summary = useMemo(() => {
     const result = {
@@ -172,24 +109,23 @@ export function SubscriptionsScreen() {
     return result;
   }, [tasks]);
 
-  const errorText = useMemo(() => {
-    const taskError = tasksQuery.error as AppError | null;
-    const subError = subscriptionsQuery.error as AppError | null;
-    if (taskError?.message) return taskError.message;
-    if (subError?.message) return subError.message;
-    return null;
-  }, [tasksQuery.error, subscriptionsQuery.error]);
+  // Without data the section itself shows the error.
+  const refreshError =
+    (tasksQuery.isRefetchError ? tasksQuery.error : null) ??
+    (subscriptionsQuery.isRefetchError ? subscriptionsQuery.error : null);
 
-  const refreshAll = useCallback(() => {
-    runAsync(refetchTasks());
-    runAsync(refetchSubscriptions());
-  }, [refetchTasks, refetchSubscriptions]);
+  const { refreshing, onRefresh } = useManualRefresh(
+    useCallback(
+      () => Promise.all([refetchTasks(), refetchSubscriptions()]),
+      [refetchTasks, refetchSubscriptions]
+    )
+  );
 
-  if (loading && tasks.length === 0 && subscriptions.length === 0) {
+  if (!tasksQuery.isFetched && !subscriptionsQuery.isFetched) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" />
-        <Text style={styles.loadingText}>Loading subscriptions…</Text>
+        <Text style={styles.loadingText}>{t('subscriptions:loading')}</Text>
       </View>
     );
   }
@@ -199,43 +135,58 @@ export function SubscriptionsScreen() {
       style={styles.container}
       contentContainerStyle={styles.content}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor="#0a7ea4" />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
       }
     >
-      {errorText != null && (
+      {refreshError != null && (
         <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{errorText}</Text>
+          <Text style={styles.errorText}>
+            {t('refreshFailed', { message: refreshError.message })}
+          </Text>
         </View>
       )}
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Tasks</Text>
-        <Text style={styles.sectionMeta}>
-          active {summary.active} | paused {summary.paused} | completed {summary.completed} | cancelled {summary.cancelled} | unknown {summary.unknown}
-        </Text>
-        {tasks.length === 0 ? (
-          <Text style={styles.emptyText}>No active subscription tasks.</Text>
+        <Text style={styles.sectionTitle}>{t('subscriptions:tasks')}</Text>
+        {tasksQuery.data !== undefined && (
+          <Text style={styles.sectionMeta}>
+            {t('subscriptions:taskSummary', summary)}
+          </Text>
+        )}
+        {tasksQuery.data === undefined ? (
+          <Text style={tasksQuery.error != null ? styles.errorText : styles.emptyText}>
+            {tasksQuery.error?.message ?? t('loading')}
+          </Text>
+        ) : tasks.length === 0 ? (
+          <Text style={styles.emptyText}>{t('subscriptions:emptyTasks')}</Text>
         ) : (
           tasks.map((task, index) => {
             const status = normalizeTaskStatus(task.status);
             const updatedAt = formatTimestamp(task.updatedAt);
-            const hasFailures =
-              (typeof task.failedCount === 'number' && task.failedCount > 0) ||
-              (typeof task.error === 'string' && task.error.length > 0);
+            const progress = getTaskProgress(task);
+            const error = task.planningError?.message ?? task.error;
             return (
               <View key={`${task.id}-${index}`} style={styles.card}>
                 <Text style={styles.cardTitle}>{getTaskLabel(task)}</Text>
-                <Text style={styles.cardMeta}>Status: {status}</Text>
-                {typeof task.progress === 'number' && (
-                  <Text style={styles.cardMeta}>Progress: {Math.round(task.progress)}%</Text>
+                <Text style={styles.cardMeta}>
+                  {t('subscriptions:status', { status: t(STATUS_LABEL_KEYS[status]) })}
+                </Text>
+                {progress != null && (
+                  <Text style={styles.cardMeta}>
+                    {t('subscriptions:progress', { percent: progress })}
+                  </Text>
                 )}
                 {typeof task.failedCount === 'number' && (
-                  <Text style={styles.cardMeta}>Failed: {task.failedCount}</Text>
+                  <Text style={styles.cardMeta}>
+                    {t('subscriptions:failed', { failed: task.failedCount })}
+                  </Text>
                 )}
-                {updatedAt != null && <Text style={styles.cardMeta}>Updated: {updatedAt}</Text>}
-                {hasFailures && task.error != null && (
-                  <Text style={styles.cardError}>{task.error}</Text>
+                {updatedAt != null && (
+                  <Text style={styles.cardMeta}>
+                    {t('subscriptions:updated', { time: updatedAt })}
+                  </Text>
                 )}
+                {error ? <Text style={styles.cardError}>{error}</Text> : null}
               </View>
             );
           })
@@ -243,20 +194,32 @@ export function SubscriptionsScreen() {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Subscriptions</Text>
-        {subscriptions.length === 0 ? (
-          <Text style={styles.emptyText}>No subscriptions found.</Text>
+        <Text style={styles.sectionTitle}>{t('subscriptions')}</Text>
+        {subscriptionsQuery.data === undefined ? (
+          <Text style={subscriptionsQuery.error != null ? styles.errorText : styles.emptyText}>
+            {subscriptionsQuery.error?.message ?? t('loading')}
+          </Text>
+        ) : subscriptions.length === 0 ? (
+          <Text style={styles.emptyText}>{t('subscriptions:emptySubscriptions')}</Text>
         ) : (
           subscriptions.map((subscriptionItem, index) => (
             <View key={`${subscriptionItem.id}-${index}`} style={styles.card}>
               <Text style={styles.cardTitle}>{getSubscriptionLabel(subscriptionItem)}</Text>
-              <Text style={styles.cardMeta}>Paused: {subscriptionItem.paused ? 'yes' : 'no'}</Text>
-              {typeof subscriptionItem.totalVideos === 'number' && (
-                <Text style={styles.cardMeta}>Total videos: {subscriptionItem.totalVideos}</Text>
-              )}
-              {formatTimestamp(subscriptionItem.lastCheckTime) != null && (
+              <Text style={styles.cardMeta}>
+                {subscriptionItem.paused
+                  ? t('subscriptions:pausedYes')
+                  : t('subscriptions:pausedNo')}
+              </Text>
+              {typeof subscriptionItem.downloadCount === 'number' && (
                 <Text style={styles.cardMeta}>
-                  Last check: {formatTimestamp(subscriptionItem.lastCheckTime)}
+                  {t('subscriptions:downloaded', { downloaded: subscriptionItem.downloadCount })}
+                </Text>
+              )}
+              {formatTimestamp(subscriptionItem.lastCheck) != null && (
+                <Text style={styles.cardMeta}>
+                  {t('subscriptions:lastCheck', {
+                    time: formatTimestamp(subscriptionItem.lastCheck),
+                  })}
                 </Text>
               )}
             </View>
@@ -267,74 +230,75 @@ export function SubscriptionsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#1a1a1a',
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 32,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#1a1a1a',
-    padding: 24,
-  },
-  loadingText: {
-    color: '#aaa',
-    marginTop: 12,
-  },
-  section: {
-    marginBottom: 20,
-  },
-  sectionTitle: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 6,
-  },
-  sectionMeta: {
-    color: '#888',
-    fontSize: 13,
-    marginBottom: 10,
-  },
-  emptyText: {
-    color: '#888',
-    fontSize: 14,
-  },
-  card: {
-    backgroundColor: '#2a2a2a',
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 8,
-  },
-  cardTitle: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  cardMeta: {
-    color: '#aaa',
-    fontSize: 13,
-    marginBottom: 2,
-  },
-  cardError: {
-    color: '#ff8b8b',
-    fontSize: 13,
-    marginTop: 4,
-  },
-  errorBox: {
-    backgroundColor: '#332222',
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 12,
-  },
-  errorText: {
-    color: '#ff8b8b',
-    fontSize: 13,
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: 16,
+      paddingBottom: 32,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: colors.background,
+      padding: 24,
+    },
+    loadingText: {
+      color: colors.textSecondary,
+      marginTop: 12,
+    },
+    section: {
+      marginBottom: 20,
+    },
+    sectionTitle: {
+      color: colors.text,
+      fontSize: 18,
+      fontWeight: '600',
+      marginBottom: 6,
+    },
+    sectionMeta: {
+      color: colors.textMuted,
+      fontSize: 13,
+      marginBottom: 10,
+    },
+    emptyText: {
+      color: colors.textMuted,
+      fontSize: 14,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 10,
+      padding: 12,
+      marginBottom: 8,
+    },
+    cardTitle: {
+      color: colors.text,
+      fontSize: 15,
+      fontWeight: '600',
+      marginBottom: 4,
+    },
+    cardMeta: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      marginBottom: 2,
+    },
+    cardError: {
+      color: colors.onErrorSurface,
+      fontSize: 13,
+      marginTop: 4,
+    },
+    errorBox: {
+      backgroundColor: colors.errorSurface,
+      borderRadius: 8,
+      padding: 12,
+      marginBottom: 12,
+    },
+    errorText: {
+      color: colors.onErrorSurface,
+      fontSize: 13,
+    },
+  });

@@ -1,7 +1,20 @@
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
+
+// Must be set before fonts.gradle is applied. Only MaterialIcons is used in src/.
+project.ext.vectoricons = [
+    iconFontNames: ["MaterialIcons.ttf"]
+]
 apply from: "../../node_modules/react-native-vector-icons/fonts.gradle"
+
+// react-native-config: which .env file feeds BuildConfig for each build type.
+// A missing file only logs a notice; the build continues without overrides.
+project.ext.envConfigFiles = [
+    debug: ".env.development",
+    release: ".env.production",
+]
+apply from: project(':react-native-config').projectDir.getPath() + "/dotenv.gradle"
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -79,6 +92,23 @@ def enableProguardInReleaseBuilds = true
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+/**
+ * Release signing. Each value comes from a Gradle property (e.g. in
+ * ~/.gradle/gradle.properties) or an environment variable of the same name.
+ * When none are set, local release builds fall back to the public debug key.
+ */
+def releaseSigning = [
+    "MYTUBE_RELEASE_STORE_FILE",
+    "MYTUBE_RELEASE_STORE_PASSWORD",
+    "MYTUBE_RELEASE_KEY_ALIAS",
+    "MYTUBE_RELEASE_KEY_PASSWORD",
+].collectEntries { name -> [(name): project.findProperty(name) ?: System.getenv(name)] }
+def missingReleaseSigning = releaseSigning.findAll { !it.value }.keySet()
+def hasReleaseSigning = missingReleaseSigning.isEmpty()
+if (!hasReleaseSigning && missingReleaseSigning.size() < releaseSigning.size()) {
+    throw new GradleException("Incomplete release signing config, missing: ${missingReleaseSigning.join(', ')}")
+}
+
 android {
     ndkVersion = rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -99,17 +129,43 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseSigning.MYTUBE_RELEASE_STORE_FILE)
+                storePassword releaseSigning.MYTUBE_RELEASE_STORE_PASSWORD
+                keyAlias releaseSigning.MYTUBE_RELEASE_KEY_ALIAS
+                keyPassword releaseSigning.MYTUBE_RELEASE_KEY_PASSWORD
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig = signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig = signingConfigs.debug
+            // See documents/build-from-source.md for how to set up the release key.
+            signingConfig = hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
+            shrinkResources enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+        }
+    }
+}
+
+// Release APKs only ship ARM libraries; x86 is for emulators running debug builds.
+// (abiFilters on the build type would be merged with, not replace, the list from
+// reactNativeArchitectures.)
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll("lib/x86/**", "lib/x86_64/**")
+    }
+}
+
+if (!hasReleaseSigning) {
+    gradle.taskGraph.whenReady { graph ->
+        if (graph.hasTask("${project.path}:packageRelease")) {
+            logger.warn("WARNING: MYTUBE_RELEASE_* signing values are not set. " +
+                "This release build is signed with the public debug key; do not distribute it.")
         }
     }
 }

@@ -145,7 +145,8 @@ For transient network failures:
 
 For auth failures:
 
-- `401/403`: stop polling and trigger re-auth flow
+- `401`: stop polling and trigger re-auth flow
+- `403`: stop polling, but keep the session. The role may not use the endpoint: since backend v1.11.32 a visitor gets it for `GET /api/downloads/history`
 - `429`: respect retry-after behavior if present, otherwise back off to >= `60s`
 
 ## 6. Client-Side Normalization Tips

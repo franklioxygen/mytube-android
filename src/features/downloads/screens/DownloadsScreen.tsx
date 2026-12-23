@@ -3,10 +3,8 @@
  * Implements 06-state-and-polling.md behavior for mobile.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AppState,
-  type AppStateStatus,
   SectionList,
   RefreshControl,
   View,
@@ -14,27 +12,35 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
-import { useIsFocused } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
-import type { AppError } from '../../../core/api/client';
 import { DownloadRepository, downloadQueryKeys } from '../../../core/repositories';
-import {
-  getJitteredIntervalMs,
-  getPollingRetryDelayMs,
-  shouldRetryPollingError,
-} from '../../../core/utils/polling';
-import type { DownloadInfo, DownloadStatusResponse } from '../../../types';
+import { useCanPoll, usePollingQuery } from '../../../core/utils/polling';
+import { useManualRefresh } from '../../../hooks/useManualRefresh';
+import { i18n } from '../../../app/i18n';
+import { useAppTheme, useThemedStyles, type AppColors } from '../../../app/theme';
+import type { DownloadHistoryItem, DownloadInfo } from '../../../types';
 
-function shouldStopPolling(error: AppError | null): boolean {
-  return error?.code === 'UNAUTHENTICATED' || error?.code === 'FORBIDDEN';
-}
-
+/** The backend reports progress as a percentage, so 0.5 means 0.5%. */
 function formatProgress(progress?: number): string | null {
   if (typeof progress !== 'number' || Number.isNaN(progress)) return null;
-  const normalized = progress <= 1 ? progress * 100 : progress;
-  const clamped = Math.max(0, Math.min(100, normalized));
-  return `${Math.round(clamped)}%`;
+  const clamped = Math.max(0, Math.min(100, progress));
+  return `${Math.round(clamped * 10) / 10}%`;
+}
+
+/**
+ * A download saved with gaps carries a JSON note in `error` instead of text.
+ * Returns the number of skipped fragments, or null for a plain error.
+ */
+function getSkippedFragments(error: string): number | null {
+  if (!error.startsWith('{')) return null;
+  try {
+    const note = JSON.parse(error) as { kind?: unknown; skippedFragments?: unknown };
+    return note.kind === 'incomplete_download' && typeof note.skippedFragments === 'number'
+      ? note.skippedFragments
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function formatTimestamp(ts?: number): string | null {
@@ -43,69 +49,62 @@ function formatTimestamp(ts?: number): string | null {
   return new Date(ms).toLocaleString();
 }
 
-function getDownloadTitle(item: DownloadInfo): string {
-  return item.title ?? item.filename ?? `Download ${item.id}`;
+function getDownloadTitle(item: DownloadInfo | DownloadHistoryItem): string {
+  return item.title ?? i18n.t('downloads:untitled', { id: item.id });
 }
 
-function getItemKey(item: DownloadInfo, index: number): string {
+const STATUS_LABEL_KEYS = {
+  active: 'downloads:statusActive',
+  queued: 'downloads:statusQueued',
+  success: 'downloads:statusSuccess',
+  failed: 'downloads:statusFailed',
+  partial: 'downloads:statusPartial',
+  skipped: 'downloads:statusSkipped',
+  deleted: 'downloads:statusDeleted',
+  pending_retry: 'downloads:statusPendingRetry',
+  unknown: 'downloads:statusUnknown',
+} as const;
+
+/** A status this app does not know yet is shown as the backend sent it. */
+function getStatusLabel(status: string): string {
+  return Object.hasOwn(STATUS_LABEL_KEYS, status)
+    ? i18n.t(STATUS_LABEL_KEYS[status as keyof typeof STATUS_LABEL_KEYS])
+    : status;
+}
+
+function getItemKey(item: ListItem, index: number): string {
   return item.id ? `${item.id}-${index}` : `download-item-${index}`;
-}
-
-function runAsync(task: Promise<unknown>): void {
-  task.catch(() => {});
 }
 
 const PAGE_SIZE = 20;
 
 type QueueKind = 'active' | 'queued';
 type QueueItem = DownloadInfo & { _kind: QueueKind };
+type ListItem = QueueItem | DownloadHistoryItem;
 type SectionKind = 'queue' | 'history';
 type Section = {
   kind: SectionKind;
   title: string;
-  data: DownloadInfo[];
+  data: ListItem[];
   total: number;
+  loaded: boolean;
+  errorMessage?: string;
+  /** Shown instead of the data when it is not for this user. */
+  notice?: string;
 };
 
 export function DownloadsScreen() {
   const { t } = useTranslation();
-  const [appState, setAppState] = useState<AppStateStatus>(AppState.currentState);
-  const previousAppStateRef = useRef<AppStateStatus>(AppState.currentState);
-  const isFocused = useIsFocused();
-  const isForeground = appState === 'active';
-  const canPoll = isForeground && isFocused;
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useAppTheme();
+  const canPoll = useCanPoll();
 
-  const statusQuery = useQuery({
+  const statusQuery = usePollingQuery({
     queryKey: downloadQueryKeys.status,
     queryFn: () => DownloadRepository.getDownloadStatus(),
-    refetchInterval: query => {
-      if (!canPoll) return false;
-      const error = (query.state.error as AppError | null) ?? null;
-      if (shouldStopPolling(error)) return false;
-      if (error?.code === 'RATE_LIMIT') {
-        if (typeof error.retryAfterMs === 'number') {
-          return Math.max(1000, error.retryAfterMs);
-        }
-        return getJitteredIntervalMs(60000);
-      }
-      const data = query.state.data as DownloadStatusResponse | undefined;
-      const active = data?.activeDownloads?.length ?? 0;
-      const queued = data?.queuedDownloads?.length ?? 0;
-      return active > 0 || queued > 0 ? getJitteredIntervalMs(2000) : false;
-    },
-    retry: (failureCount, error) => {
-      if (!canPoll) return false;
-      const appError = error as unknown as AppError;
-      if (
-        shouldStopPolling(appError) ||
-        appError.code === 'RATE_LIMIT' ||
-        !shouldRetryPollingError(appError)
-      ) {
-        return false;
-      }
-      return failureCount < 5;
-    },
-    retryDelay: getPollingRetryDelayMs,
+    canPoll,
+    getIntervalMs: data =>
+      data?.activeDownloads?.length || data?.queuedDownloads?.length ? 2000 : false,
   });
 
   const activeDownloads = useMemo(
@@ -118,60 +117,18 @@ export function DownloadsScreen() {
   );
   const hasQueueWork = activeDownloads.length > 0 || queuedDownloads.length > 0;
 
-  const historyQuery = useQuery({
+  const historyQuery = usePollingQuery({
     queryKey: downloadQueryKeys.history,
     queryFn: () => DownloadRepository.getDownloadHistory(),
-    refetchInterval: query => {
-      if (!canPoll) return false;
-      const error = (query.state.error as AppError | null) ?? null;
-      if (shouldStopPolling(error)) return false;
-      if (error?.code === 'RATE_LIMIT') {
-        if (typeof error.retryAfterMs === 'number') {
-          return Math.max(1000, error.retryAfterMs);
-        }
-        return getJitteredIntervalMs(60000);
-      }
-      return hasQueueWork ? getJitteredIntervalMs(5000) : getJitteredIntervalMs(30000);
-    },
-    retry: (failureCount, error) => {
-      if (!canPoll) return false;
-      const appError = error as unknown as AppError;
-      if (
-        shouldStopPolling(appError) ||
-        appError.code === 'RATE_LIMIT' ||
-        !shouldRetryPollingError(appError)
-      ) {
-        return false;
-      }
-      return failureCount < 5;
-    },
-    retryDelay: getPollingRetryDelayMs,
+    canPoll,
+    getIntervalMs: () => (hasQueueWork ? 5000 : 30000),
   });
   const refetchStatus = statusQuery.refetch;
   const refetchHistory = historyQuery.refetch;
 
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', nextState => {
-      const prev = previousAppStateRef.current;
-      previousAppStateRef.current = nextState;
-      setAppState(nextState);
-      if (prev !== 'active' && nextState === 'active' && isFocused) {
-        runAsync(refetchStatus());
-        runAsync(refetchHistory());
-      }
-    });
-    return () => subscription.remove();
-  }, [refetchStatus, refetchHistory, isFocused]);
-
-  useEffect(() => {
-    if (!canPoll) return;
-    runAsync(refetchStatus());
-    runAsync(refetchHistory());
-  }, [canPoll, refetchStatus, refetchHistory]);
-
   const history = useMemo(() => historyQuery.data ?? [], [historyQuery.data]);
-  const refreshing = statusQuery.isRefetching || historyQuery.isRefetching;
-  const loading = statusQuery.isLoading && historyQuery.isLoading;
+  // Backends from v1.11.32 on keep the history from visitors.
+  const isHistoryForbidden = historyQuery.error?.code === 'FORBIDDEN';
 
   const queueItems = useMemo<QueueItem[]>(
     () => [
@@ -199,15 +156,31 @@ export function DownloadsScreen() {
         title: t('sectionQueue'),
         data: queueItems.slice(0, queueVisible),
         total: queueItems.length,
+        loaded: statusQuery.data !== undefined,
+        errorMessage: statusQuery.error?.message,
       },
       {
         kind: 'history',
         title: t('sectionHistory'),
         data: history.slice(0, historyVisible),
         total: history.length,
+        loaded: historyQuery.data !== undefined,
+        errorMessage: isHistoryForbidden ? undefined : historyQuery.error?.message,
+        notice: isHistoryForbidden ? t('downloads:historyAdminOnly') : undefined,
       },
     ],
-    [queueItems, queueVisible, history, historyVisible, t]
+    [
+      queueItems,
+      queueVisible,
+      history,
+      historyVisible,
+      statusQuery.data,
+      statusQuery.error,
+      historyQuery.data,
+      historyQuery.error,
+      isHistoryForbidden,
+      t,
+    ]
   );
 
   const loadMore = useCallback(() => {
@@ -218,20 +191,19 @@ export function DownloadsScreen() {
     }
   }, [queueVisible, queueItems.length, historyVisible, history.length]);
 
-  const errorText = useMemo(() => {
-    const statusError = statusQuery.error as AppError | null;
-    const historyError = historyQuery.error as AppError | null;
-    if (statusError?.message) return statusError.message;
-    if (historyError?.message) return historyError.message;
-    return null;
-  }, [statusQuery.error, historyQuery.error]);
+  // Without data the section itself shows the error.
+  const refreshError =
+    (statusQuery.isRefetchError ? statusQuery.error : null) ??
+    (historyQuery.isRefetchError ? historyQuery.error : null);
 
-  const refreshAll = useCallback(() => {
-    runAsync(refetchStatus());
-    runAsync(refetchHistory());
-  }, [refetchStatus, refetchHistory]);
+  const { refreshing, onRefresh } = useManualRefresh(
+    useCallback(
+      () => Promise.all([refetchStatus(), refetchHistory()]),
+      [refetchStatus, refetchHistory]
+    )
+  );
 
-  if (loading && activeDownloads.length === 0 && queuedDownloads.length === 0 && history.length === 0) {
+  if (!statusQuery.isFetched && !historyQuery.isFetched) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" />
@@ -241,18 +213,20 @@ export function DownloadsScreen() {
   }
 
   return (
-    <SectionList<DownloadInfo, Section>
+    <SectionList<ListItem, Section>
       sections={sections}
       style={styles.container}
       contentContainerStyle={styles.content}
       keyExtractor={(item, index) => getItemKey(item, index)}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor="#0a7ea4" />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
       }
       ListHeaderComponent={
-        errorText != null ? (
+        refreshError != null ? (
           <View style={styles.errorBox}>
-            <Text style={styles.errorText}>{errorText}</Text>
+            <Text style={styles.errorText}>
+              {t('refreshFailed', { message: refreshError.message })}
+            </Text>
           </View>
         ) : null
       }
@@ -261,12 +235,20 @@ export function DownloadsScreen() {
         return (
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>{s.title}</Text>
-            {s.kind === 'queue' && (
+            {s.kind === 'queue' && s.loaded && (
               <Text style={styles.sectionMeta}>
-                Active: {activeDownloads.length} | Queued: {queuedDownloads.length}
+                {t('downloads:queueSummary', {
+                  active: activeDownloads.length,
+                  queued: queuedDownloads.length,
+                })}
               </Text>
             )}
-            {s.total === 0 && (
+            {!s.loaded && (
+              <Text style={s.errorMessage != null ? styles.errorText : styles.emptyText}>
+                {s.notice ?? s.errorMessage ?? t('loading')}
+              </Text>
+            )}
+            {s.loaded && s.total === 0 && (
               <Text style={styles.emptyText}>
                 {s.kind === 'queue'
                   ? t('emptyDownloadQueue')
@@ -282,7 +264,7 @@ export function DownloadsScreen() {
         if (s.total > shown) {
           return (
             <Text style={styles.sectionFooter}>
-              Showing {shown} of {s.total}…
+              {t('downloads:showing', { shown, total: s.total })}
             </Text>
           );
         }
@@ -296,23 +278,42 @@ export function DownloadsScreen() {
           return (
             <View style={styles.card}>
               <Text style={styles.cardTitle}>{getDownloadTitle(queueItem)}</Text>
-              <Text style={styles.cardMeta}>Status: {queueItem._kind}</Text>
+              <Text style={styles.cardMeta}>
+                {t('downloads:status', { status: getStatusLabel(queueItem._kind) })}
+              </Text>
               {queueItem._kind === 'active' && progress != null && (
-                <Text style={styles.cardMeta}>Progress: {progress}</Text>
+                <Text style={styles.cardMeta}>{t('downloads:progress', { progress })}</Text>
               )}
               {queueItem._kind === 'active' && queueItem.speed != null && (
-                <Text style={styles.cardMeta}>Speed: {queueItem.speed}</Text>
+                <Text style={styles.cardMeta}>
+                  {t('downloads:speed', { speed: queueItem.speed })}
+                </Text>
               )}
             </View>
           );
         }
-        const at = formatTimestamp(item.updatedAt ?? item.timestamp ?? item.createdAt);
+        const historyItem = item as DownloadHistoryItem;
+        const at = formatTimestamp(historyItem.finishedAt);
+        const { error } = historyItem;
+        const skippedFragments = error != null ? getSkippedFragments(error) : null;
         return (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>{getDownloadTitle(item)}</Text>
-            <Text style={styles.cardMeta}>Status: {item.status ?? 'unknown'}</Text>
-            {at != null && <Text style={styles.cardMeta}>Updated: {at}</Text>}
-            {item.error != null && <Text style={styles.cardError}>{item.error}</Text>}
+            <Text style={styles.cardTitle}>{getDownloadTitle(historyItem)}</Text>
+            <Text style={styles.cardMeta}>
+              {t('downloads:status', {
+                status: getStatusLabel(historyItem.status ?? 'unknown'),
+              })}
+            </Text>
+            {at != null && (
+              <Text style={styles.cardMeta}>{t('downloads:finished', { time: at })}</Text>
+            )}
+            {error != null && (
+              <Text style={styles.cardError}>
+                {skippedFragments != null
+                  ? t('downloadIncomplete', { count: skippedFragments })
+                  : error}
+              </Text>
+            )}
           </View>
         );
       }}
@@ -324,82 +325,83 @@ export function DownloadsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#1a1a1a',
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 32,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#1a1a1a',
-    padding: 24,
-  },
-  loadingText: {
-    color: '#aaa',
-    marginTop: 12,
-  },
-  sectionHeader: {
-    backgroundColor: '#1a1a1a',
-    paddingTop: 8,
-    paddingBottom: 4,
-  },
-  sectionFooter: {
-    color: '#888',
-    fontSize: 12,
-    paddingVertical: 8,
-    textAlign: 'center',
-  },
-  sectionTitle: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 6,
-  },
-  sectionMeta: {
-    color: '#888',
-    fontSize: 13,
-    marginBottom: 10,
-  },
-  emptyText: {
-    color: '#888',
-    fontSize: 14,
-  },
-  card: {
-    backgroundColor: '#2a2a2a',
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 8,
-  },
-  cardTitle: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  cardMeta: {
-    color: '#aaa',
-    fontSize: 13,
-    marginBottom: 2,
-  },
-  cardError: {
-    color: '#ff8b8b',
-    fontSize: 13,
-    marginTop: 4,
-  },
-  errorBox: {
-    backgroundColor: '#332222',
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 12,
-  },
-  errorText: {
-    color: '#ff8b8b',
-    fontSize: 13,
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: 16,
+      paddingBottom: 32,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: colors.background,
+      padding: 24,
+    },
+    loadingText: {
+      color: colors.textSecondary,
+      marginTop: 12,
+    },
+    sectionHeader: {
+      backgroundColor: colors.background,
+      paddingTop: 8,
+      paddingBottom: 4,
+    },
+    sectionFooter: {
+      color: colors.textMuted,
+      fontSize: 12,
+      paddingVertical: 8,
+      textAlign: 'center',
+    },
+    sectionTitle: {
+      color: colors.text,
+      fontSize: 18,
+      fontWeight: '600',
+      marginBottom: 6,
+    },
+    sectionMeta: {
+      color: colors.textMuted,
+      fontSize: 13,
+      marginBottom: 10,
+    },
+    emptyText: {
+      color: colors.textMuted,
+      fontSize: 14,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 10,
+      padding: 12,
+      marginBottom: 8,
+    },
+    cardTitle: {
+      color: colors.text,
+      fontSize: 15,
+      fontWeight: '600',
+      marginBottom: 4,
+    },
+    cardMeta: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      marginBottom: 2,
+    },
+    cardError: {
+      color: colors.onErrorSurface,
+      fontSize: 13,
+      marginTop: 4,
+    },
+    errorBox: {
+      backgroundColor: colors.errorSurface,
+      borderRadius: 8,
+      padding: 12,
+      marginBottom: 12,
+    },
+    errorText: {
+      color: colors.onErrorSurface,
+      fontSize: 13,
+    },
+  });

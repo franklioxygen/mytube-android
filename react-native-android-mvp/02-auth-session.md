@@ -26,6 +26,8 @@
 
 ## 3. Passkey Login Flow
 
+The app does not support passkey login: React Native has no WebAuthn API and no native passkey library is included. The flow below is the backend contract.
+
 1. Check passkey availability:
    - `GET /api/settings/passkeys/exists`
 2. Start challenge:

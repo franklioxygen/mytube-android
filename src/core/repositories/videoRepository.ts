@@ -3,7 +3,7 @@
  */
 
 import * as videoEndpoints from '../api/endpoints/videos';
-import { getCloudSignedUrl } from '../api/endpoints/cloud';
+import { CloudRepository } from './cloudRepository';
 import type { Video, Comment, ViewIncrementResponse, RateResponse } from '../../types';
 import { queryKeys } from './queryKeys';
 
@@ -13,54 +13,12 @@ export const videoQueryKeys = {
   comments: queryKeys.videoComments,
 };
 
-function getCloudFilename(path: string | null | undefined): string | null {
-  if (typeof path !== 'string' || !path.startsWith('cloud:')) return null;
-  const name = path.replace(/^cloud:/, '').trim();
-  return name.length > 0 ? name : null;
-}
-
-/**
- * Compatibility hardening:
- * tolerate both `{ success, url }` and envelope-normalized payloads with only `url`.
- */
-function getCloudUrlFromResponse(response: unknown): string | null {
-  if (response == null || typeof response !== 'object') return null;
-  const payload = response as { success?: unknown; url?: unknown };
-  if (typeof payload.url !== 'string' || payload.url.length === 0) return null;
-  if (payload.success === false) return null;
-  return payload.url;
-}
-
-async function hydrateCloudThumbnail(video: Video): Promise<Video> {
-  if (video.signedThumbnailUrl) return video;
-  const filename = getCloudFilename(video.thumbnailPath);
-  if (filename == null) return video;
-  try {
-    const res = await getCloudSignedUrl(filename, 'thumbnail');
-    const signedThumbnailUrl = getCloudUrlFromResponse(res);
-    if (signedThumbnailUrl != null) {
-      return { ...video, signedThumbnailUrl };
-    }
-  } catch {
-    // Keep original item; thumbnail can still be absent if signing fails.
-  }
-  return video;
-}
-
-async function hydrateCloudThumbnails(videos: Video[]): Promise<Video[]> {
-  return Promise.all(videos.map(v => hydrateCloudThumbnail(v)));
-}
-
 export const VideoRepository = {
-  getVideos: async (): Promise<Video[]> => {
-    const videos = await videoEndpoints.getVideos();
-    return hydrateCloudThumbnails(videos);
-  },
+  getVideos: async (): Promise<Video[]> =>
+    CloudRepository.signThumbnails(await videoEndpoints.getVideos()),
 
-  getVideo: async (id: string): Promise<Video> => {
-    const video = await videoEndpoints.getVideo(id);
-    return hydrateCloudThumbnail(video);
-  },
+  getVideo: async (id: string): Promise<Video> =>
+    CloudRepository.signVideoThumbnail(await videoEndpoints.getVideo(id)),
 
   getAuthorChannelUrl: (
     sourceUrl: string
@@ -81,4 +39,13 @@ export const VideoRepository = {
 
   postVideoRate: (id: string, rating: number): Promise<RateResponse> =>
     videoEndpoints.postVideoRate(id, rating),
+
+  putVideo: (
+    id: string,
+    data: Partial<Video>
+  ): Promise<{ success: boolean; video: Video }> =>
+    videoEndpoints.putVideo(id, data),
+
+  deleteVideo: (id: string): Promise<{ success: boolean }> =>
+    videoEndpoints.deleteVideo(id),
 };

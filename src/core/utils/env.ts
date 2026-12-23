@@ -24,8 +24,20 @@ function normalizePathForApi(pathname: string): string {
   return withApi.startsWith('/') ? withApi : `/${withApi}`;
 }
 
+/** Same signals React Native uses to find Metro (AndroidInfoHelpers). */
+function isAndroidEmulator(): boolean {
+  if (Platform.OS !== 'android') return false;
+  const fingerprint = Platform.constants?.Fingerprint ?? '';
+  return fingerprint.includes('generic') || fingerprint.includes('/sdk_g');
+}
+
+/**
+ * On the emulator, localhost is the emulator itself; the host machine is
+ * 10.0.2.2. On a real device localhost is kept: it reaches a backend running on
+ * the device or forwarded with `adb reverse`.
+ */
 function normalizeHostForRuntime(host: string): string {
-  if (Platform.OS !== 'android') return host;
+  if (!isAndroidEmulator()) return host;
   const lower = host.toLowerCase();
   if (lower === 'localhost' || lower.startsWith('localhost:')) {
     return host.replace(/^localhost/i, '10.0.2.2');
@@ -137,16 +149,14 @@ const getApiBaseUrl = (): string => {
   }
 
   if (typeof __DEV__ !== 'undefined' && !__DEV__) {
-    return 'https://your-backend.example.com/api';
+    // No sensible default in release builds: the user enters the URL on first launch.
+    return '';
   }
 
   return 'http://10.0.2.2:5551/api';
 };
 
 export const API_BASE_URL = getApiBaseUrl();
-
-/** Host base for building media URLs (no /api suffix). */
-export const HOST_BASE = API_BASE_URL.replace(/\/api\/?$/, '') || 'http://10.0.2.2:5551';
 
 export const API_TIMEOUT_MS = 15000;
 

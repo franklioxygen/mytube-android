@@ -13,12 +13,12 @@ import type { Video, Comment, ViewIncrementResponse, RateResponse } from '../../
 
 export async function getVideos(): Promise<Video[]> {
   const raw = await apiGet<Video[]>('/videos');
-  return parseWithSchema(VideoListSchema, raw, 'getVideos') as Video[];
+  return parseWithSchema(VideoListSchema, raw, 'getVideos');
 }
 
 export async function getVideo(id: string): Promise<Video> {
   const raw = await apiGet<Video>(`/videos/${id}`);
-  return parseWithSchema(VideoSchema, raw, 'getVideo') as Video;
+  return parseWithSchema(VideoSchema, raw, 'getVideo');
 }
 
 export function getAuthorChannelUrl(

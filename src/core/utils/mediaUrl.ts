@@ -1,38 +1,49 @@
 /**
  * Media URL resolution per 01-api-overview.md.
  * - Prefer signedUrl when present.
- * - cloud: path -> use /api/cloud/signed-url (caller or VideoRepository fetches URL).
+ * - cloud: path -> use /api/cloud/signed-url (caller or CloudRepository fetches URL).
  * - mount: path -> use /api/mount-video/:id (streaming URL below).
  * - Local path -> host + path.
  */
 
-import { getRuntimeHostBase } from '../api/runtimeBaseUrl';
-import { isBlockedCleartextUrl } from './env';
+import { getRuntimeHostBase, isOutboundUrlAllowed } from '../api/runtimeBaseUrl';
 import type { Video } from '../../types';
 
 function isAbsoluteHttpUrl(pathOrUrl: string): boolean {
   return /^https?:\/\//i.test(pathOrUrl);
 }
 
-/**
- * Security hardening: when API host is HTTPS, reject cleartext media URLs.
- */
-function isDowngradedCleartextUrl(pathOrUrl: string): boolean {
-  return (
-    getRuntimeHostBase().startsWith('https://') &&
-    pathOrUrl.toLowerCase().startsWith('http://')
-  );
+function encodeSegment(segment: string): string {
+  try {
+    return encodeURIComponent(segment);
+  } catch {
+    return segment; // Lone surrogate, e.g. from a truncated emoji.
+  }
 }
 
-function toAbsoluteUrl(pathOrUrl: string): string {
-  if (isAbsoluteHttpUrl(pathOrUrl)) {
-    if (isDowngradedCleartextUrl(pathOrUrl) || isBlockedCleartextUrl(pathOrUrl)) {
-      return '';
-    }
-    return pathOrUrl;
-  }
-  const hostBase = getRuntimeHostBase();
-  return `${hostBase}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
+/**
+ * The backend stores media paths as raw file names, so there `%`, `?` and `#`
+ * are literal characters. The exceptions are routes and URLs it builds itself
+ * (/api/..., /cloud/...), which arrive ready to use.
+ */
+function encodeMediaPath(path: string): string {
+  if (/^\/(api|cloud)\//.test(path)) return path;
+  // Cache-buster that the backend appends to thumbnail paths.
+  const suffix = path.match(/\?t=\d+$/)?.[0] ?? '';
+  const filePath = path.slice(0, path.length - suffix.length);
+  return filePath.split('/').map(encodeSegment).join('/') + suffix;
+}
+
+/**
+ * Loadable URL for a media path or URL from the backend; '' if it must not be
+ * loaded. Every media URL goes through here.
+ */
+export function toAbsoluteUrl(pathOrUrl: string): string {
+  const url = isAbsoluteHttpUrl(pathOrUrl)
+    ? pathOrUrl
+    : getRuntimeHostBase() +
+      encodeMediaPath(pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`);
+  return isOutboundUrlAllowed(url) ? url : '';
 }
 
 /** Playback URL for video. Prefer signedUrl; else local path. cloud: returns '' (fetch signed URL separately). */
@@ -55,9 +66,7 @@ export function getVideoPlaybackUrl(video: Video): string {
 
 /** Mount-directory streaming URL. Use for videoPath starting with mount:. */
 export function getMountVideoUrl(videoId: string): string {
-  const hostBase = getRuntimeHostBase();
-  const base = hostBase.endsWith('/') ? hostBase.slice(0, -1) : hostBase;
-  return `${base}/api/mount-video/${videoId}`;
+  return toAbsoluteUrl(`/api/mount-video/${encodeSegment(videoId)}`);
 }
 
 /**
@@ -81,7 +90,12 @@ export function getAuthorAvatarUrl(video: Video): string {
   return toAbsoluteUrl(path);
 }
 
-/** Thumbnail URL. Use signedThumbnailUrl or local thumbnailPath. */
+/**
+ * Thumbnail URL. Use signedThumbnailUrl or thumbnailPath. An unsigned cloud:
+ * path falls back to the backend's image route, which costs a request only when
+ * the image is displayed. MyTube's nginx frontend does not proxy that route, so
+ * signed URLs are still preferred.
+ */
 export function getThumbnailUrl(video: Video): string {
   if (video.signedThumbnailUrl) {
     return toAbsoluteUrl(video.signedThumbnailUrl);
@@ -90,7 +104,12 @@ export function getThumbnailUrl(video: Video): string {
     if (isAbsoluteHttpUrl(video.thumbnailPath)) {
       return toAbsoluteUrl(video.thumbnailPath);
     }
-    if (video.thumbnailPath.startsWith('cloud:')) return '';
+    if (video.thumbnailPath.startsWith('cloud:')) {
+      const filename = video.thumbnailPath.slice('cloud:'.length);
+      return filename.trim().length > 0
+        ? toAbsoluteUrl(`/cloud/images/${encodeSegment(filename)}`)
+        : '';
+    }
     return toAbsoluteUrl(video.thumbnailPath);
   }
   if (video.thumbnailUrl) return toAbsoluteUrl(video.thumbnailUrl);

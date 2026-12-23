@@ -36,7 +36,7 @@ Built with React Native. Talks to a MyTube backend you host yourself.
 - **Watch subscriptions** — see what your subscribed YouTube/Bilibili/Twitch channels are auto-downloading.
 - **See download status** — pending, active, history.
 - **Cast-friendly UI** with subtitles, loop, fullscreen, and variable playback speed.
-- **Login protection** — supports MyTube's admin/visitor passwords and passkeys.
+- **Login protection** — supports MyTube's admin/visitor passwords. Passkey login is not yet supported in the Android app.
 - **Tablet layout** — adapts for larger screens with a side menu.
 
 ---
@@ -61,6 +61,8 @@ Before installing the app, you need:
 
 > Google Play distribution is not currently available. The app is installed by sideloading the signed APK.
 
+> **Upgrading from 0.0.8 or earlier:** releases after 0.0.8 are signed with a new key, so Android refuses to install them over the old app. Uninstall the old version once, then install the new APK and enter your backend URL again.
+
 ---
 
 ## First-time setup — connect to your MyTube backend
@@ -73,9 +75,9 @@ When you launch the app for the first time you'll see the **Backend URL** screen
    - Do **not** include a trailing `/api` — the app appends that for you.
 2. Tap **Test connection**. A green check means the server is reachable.
 3. Tap **Save**. You'll be taken to the login screen (if your MyTube has login protection enabled) or directly to the library.
-4. Log in with the admin or visitor password set in your MyTube settings, or use a registered passkey.
+4. Log in with the admin or visitor password set in your MyTube settings. Passkey login is not yet supported in the app, so keep password login enabled on the backend.
 
-You can change the backend URL later by clearing the app's data, or via the in-app settings (depending on your MyTube role).
+You can change the backend URL later in the app's **Settings** or on the login screen.
 
 ---
 
@@ -98,7 +100,7 @@ npm install
 npm run android   # boots Metro and installs on a connected device/emulator
 ```
 
-See [documents/build-from-source.md](documents/build-from-source.md) for prerequisites (Node, JDK 21, Android SDK), per-machine configuration (the `nodeBinary` gradle property for Android Studio launches), and how to produce a release APK.
+See [documents/build-from-source.md](documents/build-from-source.md) for prerequisites (Node, JDK 21, Android SDK), per-machine configuration (the `nodeBinary` gradle property for Android Studio launches), and how to produce and sign a release APK.
 
 ---
 

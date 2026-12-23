@@ -21,11 +21,14 @@ import type { MainStackParamList } from '../navigation/RootNavigator';
 import { MobileMenu } from './MobileMenu';
 import { useSettingsQuery } from '../../core/repositories';
 import { useAuth } from '../../core/auth/AuthContext';
+import { useAppTheme, useThemedStyles, type AppColors } from '../theme';
 
 export function AppTopBar() {
   const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useAppTheme();
   const [menuVisible, setMenuVisible] = useState(false);
   const [inputText, setInputText] = useState('');
   const { passwordEnabled } = useAuth();
@@ -48,7 +51,8 @@ export function AppTopBar() {
   }, [inputText, navigation]);
 
   const handleGoHome = useCallback(() => {
-    navigation.navigate('Home');
+    // navigate() would open a second Home on top and keep this screen mounted below.
+    navigation.popTo('Home');
   }, [navigation]);
 
   const openMenu = useCallback(() => setMenuVisible(true), []);
@@ -73,7 +77,7 @@ export function AppTopBar() {
           </Text>
           {websiteName !== 'MyTube' && (
             <Text style={styles.subtitle} numberOfLines={1}>
-              Powered by MyTube
+              {t('shell:poweredBy')}
             </Text>
           )}
         </View>
@@ -83,7 +87,7 @@ export function AppTopBar() {
         <TextInput
           style={styles.input}
           placeholder={t('searchVideosPlaceholder')}
-          placeholderTextColor="#888"
+          placeholderTextColor={colors.textMuted}
           value={inputText}
           onChangeText={setInputText}
           onSubmitEditing={handleSubmit}
@@ -95,7 +99,7 @@ export function AppTopBar() {
             onPress={() => setInputText('')}
             accessibilityLabel={t('clear')}
           >
-            <MaterialIcons name="close" size={18} color="#aaa" />
+            <MaterialIcons name="close" size={18} color={colors.textSecondary} />
           </TouchableOpacity>
         )}
         <TouchableOpacity
@@ -103,7 +107,7 @@ export function AppTopBar() {
           onPress={handleSubmit}
           accessibilityLabel={t('search')}
         >
-          <MaterialIcons name="search" size={22} color="#fff" />
+          <MaterialIcons name="search" size={22} color={colors.onPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -112,7 +116,7 @@ export function AppTopBar() {
         onPress={openMenu}
         accessibilityLabel={t('menu')}
       >
-        <MaterialIcons name="menu" size={24} color="#fff" />
+        <MaterialIcons name="menu" size={24} color={colors.text} />
       </TouchableOpacity>
       <MobileMenu
         visible={menuVisible}
@@ -122,75 +126,76 @@ export function AppTopBar() {
   );
 }
 
-const styles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 60,
-    paddingHorizontal: 8,
-    backgroundColor: '#1a1a1a',
-    borderBottomWidth: 1,
-    borderBottomColor: '#333',
-  },
-  logoWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginRight: 8,
-    maxWidth: 148,
-  },
-  logo: {
-    width: 30,
-    height: 30,
-  },
-  titleWrap: {
-    marginLeft: 6,
-    flexShrink: 1,
-  },
-  title: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '700',
-    lineHeight: 18,
-  },
-  subtitle: {
-    color: '#aaa',
-    fontSize: 10,
-    lineHeight: 12,
-  },
-  menuButton: {
-    width: 44,
-    height: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  searchWrap: {
-    flex: 1,
-    height: 40,
-    marginRight: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#2a2a2a',
-    borderRadius: 20,
-    overflow: 'hidden',
-  },
-  input: {
-    flex: 1,
-    height: '100%',
-    paddingHorizontal: 16,
-    color: '#fff',
-    fontSize: 14,
-  },
-  clearButton: {
-    width: 32,
-    height: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  submitButton: {
-    height: '100%',
-    paddingHorizontal: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#0a7ea4',
-  },
-});
+const makeStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    bar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      height: 60,
+      paddingHorizontal: 8,
+      backgroundColor: colors.background,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    logoWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginRight: 8,
+      maxWidth: 148,
+    },
+    logo: {
+      width: 30,
+      height: 30,
+    },
+    titleWrap: {
+      marginLeft: 6,
+      flexShrink: 1,
+    },
+    title: {
+      color: colors.text,
+      fontSize: 16,
+      fontWeight: '700',
+      lineHeight: 18,
+    },
+    subtitle: {
+      color: colors.textSecondary,
+      fontSize: 10,
+      lineHeight: 12,
+    },
+    menuButton: {
+      width: 44,
+      height: 44,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    searchWrap: {
+      flex: 1,
+      height: 40,
+      marginRight: 8,
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      overflow: 'hidden',
+    },
+    input: {
+      flex: 1,
+      height: '100%',
+      paddingHorizontal: 16,
+      color: colors.text,
+      fontSize: 14,
+    },
+    clearButton: {
+      width: 32,
+      height: '100%',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    submitButton: {
+      height: '100%',
+      paddingHorizontal: 18,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: colors.primary,
+    },
+  });

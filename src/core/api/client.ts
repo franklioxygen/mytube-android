@@ -4,7 +4,12 @@
  * Per 02-auth-session.md: withCredentials: true.
  */
 
-import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import axios, {
+  AxiosError,
+  AxiosRequestConfig,
+  InternalAxiosRequestConfig,
+} from 'axios';
+import { i18n } from '../../app/i18n';
 import { API_TIMEOUT_MS } from '../utils/env';
 import { parseApiError, AppError, shouldRetry } from './errors';
 import { unwrap } from './unwrap';
@@ -17,7 +22,7 @@ import {
   isCsrfRejection,
   refreshCsrfToken,
 } from './csrf';
-import { getRuntimeApiBaseUrl } from './runtimeBaseUrl';
+import { assertOutboundUrlAllowed, getRuntimeApiBaseUrl } from './runtimeBaseUrl';
 
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 1000;
@@ -57,6 +62,19 @@ function delay(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+/** Axios's own messages are English, so the common failures are named here. */
+function getTransportMessage(error: AxiosError): string {
+  switch (error.code) {
+    case AxiosError.ECONNABORTED:
+    case AxiosError.ETIMEDOUT:
+      return i18n.t('errorTimeout');
+    case AxiosError.ERR_NETWORK:
+      return i18n.t('errorNetwork');
+    default:
+      return error.message || i18n.t('errorNetwork');
+  }
+}
+
 function isRetryableMethod(method: string | undefined): boolean {
   if (typeof method !== 'string') return false;
   const normalizedMethod = method.trim().toUpperCase();
@@ -64,19 +82,10 @@ function isRetryableMethod(method: string | undefined): boolean {
   return RETRYABLE_METHODS.has(normalizedMethod);
 }
 
-function shouldTriggerReauth(
-  method: string | undefined,
-  appError: AppError
-): boolean {
-  if (appError.code === 'UNAUTHENTICATED') return true;
-  // 06-state-and-polling.md requires 401/403 auth-state handling for polling/read flows.
-  if (appError.code === 'FORBIDDEN' && isRetryableMethod(method)) return true;
-  return false;
-}
-
 api.interceptors.request.use(config => {
   const baseUrl = getRuntimeApiBaseUrl();
   config.baseURL = baseUrl;
+  assertOutboundUrlAllowed(api.getUri(config));
   // Attach CSRF token to every request; backend ignores it on GET/HEAD/OPTIONS.
   const csrfToken = getCsrfToken(baseUrl);
   if (csrfToken) {
@@ -96,12 +105,13 @@ api.interceptors.response.use(
     const config = (error.config ?? null) as (InternalAxiosRequestConfig & {
       _retryCount?: number;
       _csrfRetried?: boolean;
+      _noRetry?: boolean;
     }) | null;
     if (!config) {
       const fallbackError = parseApiError(
         error.response?.status ?? 0,
         error.response?.data,
-        error.message || 'Network error',
+        getTransportMessage(error),
         getRetryAfterHeader(error.response)
       );
       if (fallbackError.code === 'UNAUTHENTICATED') onUnauthorized?.();
@@ -113,19 +123,16 @@ api.interceptors.response.use(
 
     const httpStatus = error.response?.status ?? 0;
     const body = error.response?.data;
-    const networkMessage =
-      error.code === 'ECONNABORTED'
-        ? 'Request timeout'
-        : error.message || 'Network error';
 
     const appError = parseApiError(
       httpStatus,
       body,
-      error.response ? undefined : networkMessage,
+      error.response ? undefined : getTransportMessage(error),
       getRetryAfterHeader(error.response)
     );
 
     if (
+      !config._noRetry &&
       retryCount < MAX_RETRIES &&
       isRetryableMethod(config.method) &&
       shouldRetry(appError)
@@ -150,73 +157,99 @@ api.interceptors.response.use(
       return api.request(config);
     }
 
-    if (shouldTriggerReauth(config.method, appError)) {
-      onUnauthorized?.();
-    }
+    // Not on 403: that is a valid session whose role may not use the endpoint, e.g.
+    // a visitor asking for the download history.
+    if (appError.code === 'UNAUTHENTICATED') onUnauthorized?.();
 
     return Promise.reject(appError);
   }
 );
 
+export interface ApiGetOptions {
+  timeoutMs?: number;
+  /** Fail on the first network/5xx error instead of retrying. */
+  noRetry?: boolean;
+  signal?: AbortSignal;
+}
+
 /** Typed get; throws AppError on failure. */
-export async function apiGet<T>(url: string): Promise<T> {
-  const res = await api.get<RawApiResult<T>>(url);
-  return unwrap(res.data);
+export async function apiGet<T>(
+  url: string,
+  { timeoutMs = API_TIMEOUT_MS, noRetry = false, signal }: ApiGetOptions = {}
+): Promise<T> {
+  const config: AxiosRequestConfig & { _noRetry: boolean } = {
+    timeout: timeoutMs,
+    signal,
+    _noRetry: noRetry,
+  };
+  const res = await api.get<RawApiResult<T>>(url, config);
+  return unwrap(res.data, res.status);
+}
+
+/**
+ * With an inFlightKey, an identical write already pending is shared and a
+ * different one to the same target waits for its turn (see withInFlightKey).
+ */
+async function sendWrite<T>(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  url: string,
+  data: unknown,
+  inFlightKey: string | undefined
+): Promise<T> {
+  const runRequest = async (): Promise<T> => {
+    const res = await api.request<RawApiResult<T>>({ method, url, data });
+    return unwrap(res.data, res.status);
+  };
+  if (inFlightKey == null) return runRequest();
+
+  const baseUrl = getRuntimeApiBaseUrl();
+  return withInFlightKey(
+    `${baseUrl} ${inFlightKey}`,
+    async () => {
+      // It may have waited: never send one backend's write to another.
+      if (baseUrl !== getRuntimeApiBaseUrl()) {
+        const appError: AppError = {
+          code: 'UNKNOWN',
+          message: i18n.t('errorBackendChanged'),
+        };
+        throw appError;
+      }
+      return runRequest();
+    },
+    JSON.stringify(data) ?? ''
+  );
 }
 
 /** Typed post; throws AppError on failure. */
-export async function apiPost<T>(
+export function apiPost<T>(
   url: string,
   data?: unknown,
   inFlightKey?: string
 ): Promise<T> {
-  const runRequest = async (): Promise<T> => {
-    const res = await api.post<RawApiResult<T>>(url, data);
-    return unwrap(res.data);
-  };
-  if (inFlightKey == null) return runRequest();
-  return withInFlightKey(inFlightKey, runRequest);
+  return sendWrite<T>('POST', url, data, inFlightKey);
 }
 
 /** Typed put; throws AppError on failure. */
-export async function apiPut<T>(
+export function apiPut<T>(
   url: string,
   data?: unknown,
   inFlightKey?: string
 ): Promise<T> {
-  const runRequest = async (): Promise<T> => {
-    const res = await api.put<RawApiResult<T>>(url, data);
-    return unwrap(res.data);
-  };
-  if (inFlightKey == null) return runRequest();
-  return withInFlightKey(inFlightKey, runRequest);
+  return sendWrite<T>('PUT', url, data, inFlightKey);
 }
 
 /** Typed patch; throws AppError on failure. */
-export async function apiPatch<T>(
+export function apiPatch<T>(
   url: string,
   data?: unknown,
   inFlightKey?: string
 ): Promise<T> {
-  const runRequest = async (): Promise<T> => {
-    const res = await api.patch<RawApiResult<T>>(url, data);
-    return unwrap(res.data);
-  };
-  if (inFlightKey == null) return runRequest();
-  return withInFlightKey(inFlightKey, runRequest);
+  return sendWrite<T>('PATCH', url, data, inFlightKey);
 }
 
 /** Typed delete; throws AppError on failure. */
-export async function apiDelete<T>(
-  url: string,
-  inFlightKey?: string
-): Promise<T> {
-  const runRequest = async (): Promise<T> => {
-    const res = await api.delete<RawApiResult<T>>(url);
-    return unwrap(res.data);
-  };
-  if (inFlightKey == null) return runRequest();
-  return withInFlightKey(inFlightKey, runRequest);
+export function apiDelete<T>(url: string, inFlightKey?: string): Promise<T> {
+  return sendWrite<T>('DELETE', url, undefined, inFlightKey);
 }
 
 export type { AppError };
@@ -226,11 +259,4 @@ export function __isRetryableMethodForTests(
   method: string | undefined
 ): boolean {
   return isRetryableMethod(method);
-}
-
-export function __shouldTriggerReauthForTests(
-  method: string | undefined,
-  appError: AppError
-): boolean {
-  return shouldTriggerReauth(method, appError);
 }

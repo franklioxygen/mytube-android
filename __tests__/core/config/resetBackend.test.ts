@@ -8,7 +8,10 @@ jest.mock('../../../src/core/auth/roleStorage', () => ({
   setStoredRole: jest.fn(),
 }));
 jest.mock('../../../src/core/api/endpoints/auth', () => ({
-  bestEffortLogoutFromBaseUrl: jest.fn(),
+  bestEffortLogoutFromBaseUrl: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('../../../src/core/auth/nativeCookies', () => ({
+  clearNativeCookiesAfter: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('../../../src/core/api/runtimeBaseUrl', () => ({
   getRuntimeApiBaseUrl: jest.fn(() => 'https://old-backend.example.com/api'),
@@ -17,6 +20,7 @@ jest.mock('../../../src/core/api/runtimeBaseUrl', () => ({
 
 import { bestEffortLogoutFromBaseUrl } from '../../../src/core/api/endpoints/auth';
 import { setStoredBackendApiUrl } from '../../../src/core/config/backendUrlStorage';
+import { clearNativeCookiesAfter } from '../../../src/core/auth/nativeCookies';
 import { setStoredRole } from '../../../src/core/auth/roleStorage';
 import {
   getRuntimeApiBaseUrl,
@@ -38,6 +42,9 @@ describe('resetBackend', () => {
     expect(getRuntimeApiBaseUrl).toHaveBeenCalled();
     expect(bestEffortLogoutFromBaseUrl).toHaveBeenCalledWith(
       'https://old-backend.example.com/api'
+    );
+    expect(clearNativeCookiesAfter).toHaveBeenCalledWith(
+      (bestEffortLogoutFromBaseUrl as jest.Mock).mock.results[0].value
     );
     expect(setStoredBackendApiUrl).toHaveBeenCalledWith(null);
     expect(setStoredRole).toHaveBeenCalledWith(null);

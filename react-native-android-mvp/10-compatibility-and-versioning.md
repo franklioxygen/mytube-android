@@ -76,7 +76,7 @@ Before shipping app update against newer backend:
 1. Verify auth flows:
    - password login
    - visitor login
-   - passkey login (if used)
+   - with passkeys enabled on the server, the app shows that it does not support them
 2. Run schema tolerance check for:
    - `/api/videos`
    - `/api/videos/:id`

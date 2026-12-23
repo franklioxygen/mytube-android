@@ -4,9 +4,10 @@
  */
 
 import React from 'react';
-import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProviders, queryClient } from './providers';
+import { AppFrame } from './AppFrame';
+import { AppThemeProvider } from './theme';
 import { RootNavigator } from './navigation/RootNavigator';
 import { API_BASE_URL } from '../core/utils/env';
 import {
@@ -45,17 +46,23 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle="light-content" backgroundColor="#1a1a1a" />
-      {backendApiUrl == null ? (
-        <BackendUrlSetupScreen
-          suggestedUrl={suggestedUrl}
-          onSave={handleSaveBackendUrl}
-        />
-      ) : (
-        <AppProviders>
-          <RootNavigator onRequestChangeBackendUrl={handleChangeBackendUrl} />
-        </AppProviders>
-      )}
+      {/* AppProviders nests another one that follows the server's theme setting. */}
+      <AppThemeProvider mode="system">
+        {backendApiUrl == null ? (
+          <AppFrame>
+            <BackendUrlSetupScreen
+              suggestedUrl={suggestedUrl}
+              onSave={handleSaveBackendUrl}
+            />
+          </AppFrame>
+        ) : (
+          <AppProviders>
+            <AppFrame>
+              <RootNavigator onRequestChangeBackendUrl={handleChangeBackendUrl} />
+            </AppFrame>
+          </AppProviders>
+        )}
+      </AppThemeProvider>
     </SafeAreaProvider>
   );
 }

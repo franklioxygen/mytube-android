@@ -39,6 +39,8 @@ Use your MyTube server's LAN IP directly: `http://192.168.X.X:5551`.
 - This is fine for testing but won't work when you're away from home.
 - HTTP is acceptable here because the traffic stays inside your LAN. The app accepts `http://` for private IP addresses (including Tailscale's `100.64.0.0/10`), single-word hostnames such as `http://nas:5551`, and names ending in `.local`, `.lan`, `.home`, `.internal`, `.localdomain` or `.home.arpa`. Any other address needs HTTPS.
 
+**What the HTTPS rule does not cover.** The app checks each address before it connects: `http://` is refused outside your local network, and refused everywhere if your backend uses HTTPS. It cannot check redirects. If your server, a proxy or your cloud storage redirects a request to an `http://` address, Android follows it and that transfer is unencrypted. Serve cloud storage (OpenList) over HTTPS, and don't redirect HTTPS to HTTP.
+
 ### C) Android emulator (developers)
 
 If you're running the app in an Android emulator with MyTube on the same machine, use the special host address `10.0.2.2`:
@@ -47,7 +49,9 @@ If you're running the app in an Android emulator with MyTube on the same machine
 http://10.0.2.2:5551
 ```
 
-`10.0.2.2` is how the emulator reaches `localhost` on its host.
+`10.0.2.2` is how the emulator reaches `localhost` on its host. On an emulator the app replaces `localhost` and `127.0.0.1` with it.
+
+On a real device `localhost` means the device itself. Use it if MyTube runs on the device, or after forwarding the port from your computer with `adb reverse tcp:5551 tcp:5551`.
 
 ---
 
@@ -62,6 +66,8 @@ http://10.0.2.2:5551
 
 > The APK is not on the Google Play Store. Sideloading is the only distribution channel right now.
 
+> **Upgrading from 0.0.8 or earlier:** releases after 0.0.8 are signed with a new key, so Android refuses to install them over the old app. Uninstall the old version once, then install the new APK and enter your backend URL again.
+
 ---
 
 ## Step 4 — Connect to your backend
@@ -74,7 +80,7 @@ On first launch you'll see the **Backend URL** setup screen.
    - **Cannot reach server / Timed out** — see [Troubleshooting](#troubleshooting) below.
 3. Tap **Save**. You're done with backend setup.
 
-The URL is saved on the device. You won't see this screen again unless you clear the app's data.
+The URL is saved on the device. To change it later, use **Change backend URL** in the app's Settings or on the login screen.
 
 ---
 
@@ -83,13 +89,13 @@ The URL is saved on the device. You won't see this screen again unless you clear
 After saving the backend URL:
 
 - If **password login is enabled** on your MyTube, you'll see the login screen. Enter the admin or visitor password configured in your MyTube settings.
-- If **passkeys are registered** on your MyTube, tap the passkey button and authenticate with your fingerprint/face/PIN.
+- **Passkey login is not yet supported** in the Android app. Keep password login enabled on your MyTube backend; if only passkeys are allowed, you can't log in from the app.
 - If **login is disabled**, you'll go directly to the library.
 
 Roles work the same as on the web:
 
 - **Admin** — full read/write access.
-- **Visitor** — read-only. Can browse, play, and rate, but not download/delete/edit.
+- **Visitor** — read-only. Can browse and play, but not rate, delete or edit.
 
 ---
 
