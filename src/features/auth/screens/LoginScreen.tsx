@@ -19,6 +19,7 @@ import {
   Image,
   ScrollView,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../../core/auth/AuthContext';
 import {
   createPasskeyAssertion,
@@ -36,6 +37,7 @@ interface LoginScreenProps {
 
 export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenProps) {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isTablet = width >= 600;
 
@@ -115,7 +117,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
 
   const handlePasskeyPress = useCallback(async () => {
     if (!passkeySupported) {
-      Alert.alert('Passkey sign-in', 'Passkey is not supported in this app/runtime.');
+      Alert.alert(t('auth:passkeyTitle'), t('auth:passkeyNotSupported'));
       return;
     }
     setPasskeyLoading(true);
@@ -127,19 +129,25 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
       if (ok) {
         onLoginSuccess();
       } else {
-        Alert.alert('Passkey sign-in failed', 'Please try again.');
+        Alert.alert(t('auth:passkeyFailedTitle'), t('auth:passkeyFailedMessage'));
       }
     } catch (e) {
       if (isPasskeyClientError(e)) {
-        Alert.alert('Passkey sign-in', e.message);
+        const message =
+          e.code === 'PASSKEY_CANCELLED'
+            ? t('auth:passkeyCancelled')
+            : e.code === 'PASSKEY_NOT_SUPPORTED'
+            ? t('auth:passkeyNotSupported')
+            : e.message;
+        Alert.alert(t('auth:passkeyTitle'), message);
       } else {
         const err = e as { message?: string };
-        Alert.alert('Passkey error', err.message ?? 'Could not complete passkey sign-in');
+        Alert.alert(t('auth:passkeyErrorTitle'), err.message ?? t('auth:passkeyErrorFallback'));
       }
     } finally {
       setPasskeyLoading(false);
     }
-  }, [startPasskeyAuth, loginWithPasskey, onLoginSuccess, clearError, passkeySupported]);
+  }, [startPasskeyAuth, loginWithPasskey, onLoginSuccess, clearError, passkeySupported, t]);
 
   const handleModeChange = (nextMode: LoginMode) => {
     if (nextMode === mode) return;
@@ -150,11 +158,15 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
 
   const handleChangeBackendUrl = () => {
     Alert.alert(
-      'Change backend URL?',
-      'This signs you out and removes the saved server address from this device.',
+      t('auth:changeBackendTitle'),
+      t('auth:changeBackendMessage'),
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Change', style: 'destructive', onPress: onChangeBackendUrl },
+        { text: t('actionCancel'), style: 'cancel' },
+        {
+          text: t('auth:changeBackendConfirm'),
+          style: 'destructive',
+          onPress: onChangeBackendUrl,
+        },
       ]
     );
   };
@@ -195,7 +207,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
 
   return (
     <KeyboardAvoidingView
-      style={styles.root}
+      style={[styles.root, { paddingTop: insets.top }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
@@ -220,7 +232,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
           {/* Sign in heading */}
           <View style={styles.headingRow}>
             <Text style={styles.lockIcon}>🔒</Text>
-            <Text style={styles.headingText}>Sign in</Text>
+            <Text style={styles.headingText}>{t('auth:signIn')}</Text>
           </View>
 
           {/* Tabs */}
@@ -233,7 +245,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
                 activeOpacity={0.7}
               >
                 <Text style={[styles.tabText, mode === 'admin' && styles.tabTextActive]}>
-                  ADMIN
+                  {t('auth:tabAdmin')}
                 </Text>
                 {mode === 'admin' && <View style={styles.tabUnderline} />}
               </TouchableOpacity>
@@ -244,7 +256,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
                 activeOpacity={0.7}
               >
                 <Text style={[styles.tabText, mode === 'visitor' && styles.tabTextActive]}>
-                  VISITOR USER
+                  {t('auth:tabVisitor')}
                 </Text>
                 {mode === 'visitor' && <View style={styles.tabUnderline} />}
               </TouchableOpacity>
@@ -257,7 +269,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
               <View style={styles.inputWrapper}>
                 <TextInput
                   style={styles.input}
-                  placeholder="Password *"
+                  placeholder={t('auth:passwordPlaceholder')}
                   placeholderTextColor="#555"
                   secureTextEntry={!showPassword}
                   value={password}
@@ -283,7 +295,9 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
               )}
 
               {countdown > 0 && (
-                <Text style={styles.countdownText}>Retry in {countdown}s</Text>
+                <Text style={styles.countdownText}>
+                  {t('auth:retryIn', { seconds: countdown })}
+                </Text>
               )}
 
               {/* Sign in button */}
@@ -299,15 +313,15 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
                 {submitting ? (
                   <ActivityIndicator color="#000" />
                 ) : (
-                  <Text style={styles.signInButtonText}>Sign in</Text>
+                  <Text style={styles.signInButtonText}>{t('auth:signIn')}</Text>
                 )}
               </TouchableOpacity>
             </>
           ) : (
             <Text style={styles.notice}>
               {passkeySupported
-                ? 'Password login is disabled on this server.'
-                : 'You can’t sign in to this server from the app. Password login is disabled on the server, and this app does not support passkeys. To use the app, sign in from a web browser and turn password login back on in Settings.'}
+                ? t('auth:passwordLoginDisabled')
+                : t('auth:signInImpossible')}
             </Text>
           )}
 
@@ -316,7 +330,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
             <>
               <View style={styles.dividerRow}>
                 <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>OR</Text>
+                <Text style={styles.dividerText}>{t('auth:or')}</Text>
                 <View style={styles.dividerLine} />
               </View>
 
@@ -332,16 +346,14 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
                   ) : (
                     <>
                       <Text style={styles.outlinedButtonIcon}>🖐</Text>
-                      <Text style={styles.outlinedButtonText}>Login with Passkey</Text>
+                      <Text style={styles.outlinedButtonText}>{t('auth:passkeyLogin')}</Text>
                     </>
                   )}
                 </TouchableOpacity>
               )}
 
               {showPasskeyUnsupported && (
-                <Text style={styles.hint}>
-                  Passkeys are enabled on this server, but this app/runtime does not support passkeys.
-                </Text>
+                <Text style={styles.hint}>{t('auth:passkeysUnsupportedHint')}</Text>
               )}
 
               {onChangeBackendUrl != null && (
@@ -351,7 +363,7 @@ export function LoginScreen({ onLoginSuccess, onChangeBackendUrl }: LoginScreenP
                   activeOpacity={0.7}
                 >
                   <Text style={styles.outlinedButtonIcon}>⚙</Text>
-                  <Text style={styles.outlinedButtonText}>Change Backend URL</Text>
+                  <Text style={styles.outlinedButtonText}>{t('changeBackendUrl')}</Text>
                 </TouchableOpacity>
               )}
             </>

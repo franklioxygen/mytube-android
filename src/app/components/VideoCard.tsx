@@ -1,5 +1,7 @@
 import React from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { formatDuration } from '../../core/utils/formatDuration';
 import { getThumbnailUrl } from '../../core/utils/mediaUrl';
 import type { Video } from '../../types';
 
@@ -21,6 +23,7 @@ export function VideoCard({
   showAuthor = true,
   action,
 }: VideoCardProps) {
+  const { t } = useTranslation();
   const thumb = getThumbnailUrl(video);
   return (
     <View style={[styles.wrap, isGrid && styles.wrapGrid]}>
@@ -34,7 +37,7 @@ export function VideoCard({
             <Image source={{ uri: thumb }} style={styles.thumb} />
           ) : (
             <View style={[styles.thumb, styles.thumbPlaceholder]}>
-              <Text style={styles.thumbPlaceholderText}>No thumb</Text>
+              <Text style={styles.thumbPlaceholderText}>{t('noThumbnail')}</Text>
             </View>
           )}
           <View style={styles.info}>
@@ -46,7 +49,9 @@ export function VideoCard({
                 {video.author}
               </Text>
             )}
-            {video.duration != null && <Text style={styles.meta}>{video.duration}</Text>}
+            {video.duration != null && (
+              <Text style={styles.meta}>{formatDuration(video.duration)}</Text>
+            )}
           </View>
         </TouchableOpacity>
         {action != null && <View style={styles.action}>{action}</View>}

@@ -13,6 +13,8 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PasswordEnabledSchema } from '../../../core/api/schemas';
 import { unwrap } from '../../../core/api/unwrap';
 import {
@@ -44,6 +46,8 @@ export function BackendUrlSetupScreen({
   suggestedUrl,
   onSave,
 }: BackendUrlSetupScreenProps) {
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const [inputValue, setInputValue] = useState(suggestedUrl);
   const [touched, setTouched] = useState(false);
   const [testState, setTestState] = useState<TestState>('idle');
@@ -92,18 +96,15 @@ export function BackendUrlSetupScreen({
         signal: controller.signal,
       });
       if (!res.ok) {
-        result = { state: 'fail', message: `Server returned HTTP ${res.status}` };
+        result = { state: 'fail', message: t('bootstrap:testHttpError', { status: res.status }) };
       } else if (await isMyTubeResponse(res)) {
-        result = { state: 'ok', message: 'Server reachable!' };
+        result = { state: 'ok', message: t('bootstrap:testOk') };
       } else {
-        result = {
-          state: 'fail',
-          message: 'This address answered, but not as a MyTube server.',
-        };
+        result = { state: 'fail', message: t('bootstrap:testNotMyTube') };
       }
     } catch (e: unknown) {
       const reason = e instanceof Error ? e.message : String(e);
-      result = { state: 'fail', message: `Cannot reach server: ${reason}` };
+      result = { state: 'fail', message: t('bootstrap:testUnreachable', { reason }) };
     } finally {
       clearTimeout(timeout);
     }
@@ -112,7 +113,7 @@ export function BackendUrlSetupScreen({
     if (activeTest.current !== controller) return;
     activeTest.current = null;
     if (timedOut) {
-      result = { state: 'fail', message: 'Timed out — check the URL and server.' };
+      result = { state: 'fail', message: t('bootstrap:testTimedOut') };
     }
     setTestState(result.state);
     setTestMessage(result.message);
@@ -126,18 +127,18 @@ export function BackendUrlSetupScreen({
       return;
     }
     Alert.alert(
-      'Unencrypted connection',
-      'This address uses http://, so your password and sign-in session are sent unencrypted. Others on the network could read them. Continue only if you trust the network between this device and the server, or use https:// instead.',
+      t('bootstrap:unencryptedTitle'),
+      t('bootstrap:unencryptedMessage'),
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Save anyway', onPress: () => onSave(normalized) },
+        { text: t('actionCancel'), style: 'cancel' },
+        { text: t('bootstrap:saveAnyway'), onPress: () => onSave(normalized) },
       ]
     );
   };
 
   return (
     <KeyboardAvoidingView
-      style={styles.root}
+      style={[styles.root, { paddingTop: insets.top }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
@@ -159,12 +160,10 @@ export function BackendUrlSetupScreen({
           {/* Heading */}
           <View style={styles.headingRow}>
             <Text style={styles.headingIcon}>⚙</Text>
-            <Text style={styles.headingText}>Backend URL</Text>
+            <Text style={styles.headingText}>{t('bootstrap:title')}</Text>
           </View>
 
-          <Text style={styles.subtitle}>
-            Enter your backend API URL to continue.
-          </Text>
+          <Text style={styles.subtitle}>{t('bootstrap:subtitle')}</Text>
 
           {/* URL input */}
           <View style={[styles.inputWrapper, hasError && styles.inputWrapperError]}>
@@ -183,8 +182,8 @@ export function BackendUrlSetupScreen({
           {hasError && (
             <Text style={styles.errorText}>
               {isCleartextBlocked
-                ? 'Use https:// for this address. http:// only works on your local network, for example http://192.168.1.50:5551.'
-                : 'Enter a valid URL like `http://host:5551/api` or `https://host/api`.'}
+                ? t('bootstrap:errorCleartext')
+                : t('bootstrap:errorInvalidUrl')}
             </Text>
           )}
 
@@ -220,7 +219,7 @@ export function BackendUrlSetupScreen({
               {testState === 'testing' ? (
                 <ActivityIndicator size="small" color={CYAN} />
               ) : (
-                <Text style={styles.testButtonText}>Test</Text>
+                <Text style={styles.testButtonText}>{t('bootstrap:test')}</Text>
               )}
             </TouchableOpacity>
 
@@ -229,7 +228,7 @@ export function BackendUrlSetupScreen({
               onPress={handleSave}
               activeOpacity={0.8}
             >
-              <Text style={styles.saveButtonText}>Save and Continue</Text>
+              <Text style={styles.saveButtonText}>{t('bootstrap:saveAndContinue')}</Text>
             </TouchableOpacity>
           </View>
 

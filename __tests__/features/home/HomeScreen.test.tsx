@@ -2,6 +2,7 @@ import React from 'react';
 import { BackHandler } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import '../../../src/app/i18n';
 import { HomeScreen } from '../../../src/features/home/screens/HomeScreen';
 import { SidebarProvider } from '../../../src/features/home/context/SidebarContext';
 
@@ -20,9 +21,6 @@ jest.mock('../../../src/core/auth/AuthContext', () => ({
 }));
 jest.mock('../../../src/core/utils/mediaUrl', () => ({ getThumbnailUrl: () => null }));
 jest.mock('react-native-vector-icons/MaterialIcons', () => 'MaterialIcons');
-jest.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn() }),
   useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]),
@@ -70,25 +68,38 @@ describe('HomeScreen', () => {
   test('an empty library says so', async () => {
     mockGetVideos.mockResolvedValue([]);
     renderHome();
-    expect(await screen.findByText('emptyVideos')).toBeTruthy();
+    expect(await screen.findByText('No videos found.')).toBeTruthy();
+  });
+
+  test('cards show the age and view count in words that fit the number', async () => {
+    const hoursAgo = (hours: number) => Date.now() - hours * 60 * 60 * 1000 - 1000;
+    mockGetVideos.mockResolvedValue([
+      { ...video, addedAt: hoursAgo(1), viewCount: 1 },
+      { ...video, id: 'v2', addedAt: hoursAgo(3), viewCount: 1200 },
+    ]);
+    renderHome();
+    expect(await screen.findByText('1 hour ago 1 view')).toBeTruthy();
+    expect(
+      screen.getByText(`3 hours ago ${(1200).toLocaleString()} views`)
+    ).toBeTruthy();
   });
 
   test('a failed history request is an error that can be retried', async () => {
     mockGetVideos.mockRejectedValue(new Error('Server down'));
     renderHome();
-    fireEvent.press(screen.getByLabelText('tabHistory'));
+    fireEvent.press(screen.getByLabelText('HISTORY'));
     expect(await screen.findByText('Server down')).toBeTruthy();
-    expect(screen.queryByText('No watch history yet.')).toBeNull();
+    expect(screen.queryByText('No history yet.')).toBeNull();
 
     mockGetVideos.mockResolvedValue([video]);
     fireEvent.press(screen.getByText('Retry'));
-    expect(await screen.findByText('No watch history yet.')).toBeTruthy();
+    expect(await screen.findByText('No history yet.')).toBeTruthy();
   });
 
   test('a failed collections request is an error that can be retried', async () => {
     mockGetCollections.mockRejectedValue(new Error('Server down'));
     renderHome();
-    fireEvent.press(screen.getByLabelText('tabCollections'));
+    fireEvent.press(screen.getByLabelText('COLLECTIONS'));
     expect(await screen.findByText('Server down')).toBeTruthy();
     expect(screen.queryByText('No collections yet.')).toBeNull();
 
@@ -121,7 +132,7 @@ describe('HomeScreen', () => {
     expect(screen.getByText('music')).toBeTruthy();
     expect(screen.getByLabelText('Authors')).toBeTruthy();
 
-    fireEvent.press(screen.getByLabelText('tabHistory'));
+    fireEvent.press(screen.getByLabelText('HISTORY'));
     expect(screen.getByLabelText('Collections')).toBeTruthy();
     expect(screen.queryByText('music')).toBeNull();
     expect(screen.queryByLabelText('Authors')).toBeNull();
@@ -146,8 +157,8 @@ describe('HomeScreen', () => {
     expect(screen.getByLabelText('Ann')).toBeTruthy();
     expect(screen.queryByLabelText('Bob')).toBeNull();
 
-    fireEvent.press(screen.getByLabelText('tabCollections'));
-    expect(await screen.findByText('1 videos')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('COLLECTIONS'));
+    expect(await screen.findByText('1 video')).toBeTruthy();
   });
 
   test('sidebar sections tell loading, failed and empty apart', async () => {
@@ -169,7 +180,7 @@ describe('HomeScreen', () => {
     const isDisabled = () =>
       screen.getByLabelText('Sort').props.accessibilityState.disabled;
     expect(isDisabled()).toBe(false);
-    fireEvent.press(screen.getByLabelText('tabCollections'));
+    fireEvent.press(screen.getByLabelText('COLLECTIONS'));
     expect(isDisabled()).toBe(true);
     fireEvent.press(screen.getByLabelText('Sort'));
     expect(screen.queryByLabelText('Close sort menu')).toBeNull();
@@ -178,7 +189,7 @@ describe('HomeScreen', () => {
   test('tabs expose their name and selection to screen readers', async () => {
     renderHome();
     await screen.findByText('First video');
-    expect(screen.getByRole('tab', { name: 'tabAllVideos', selected: true })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'tabHistory', selected: false })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'ALL VIDEOS', selected: true })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'HISTORY', selected: false })).toBeTruthy();
   });
 });

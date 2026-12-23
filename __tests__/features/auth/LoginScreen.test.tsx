@@ -1,6 +1,9 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import '../../../src/app/i18n';
+import { PasskeyClientError } from '../../../src/core/auth/passkey';
 import { LoginScreen } from '../../../src/features/auth/screens/LoginScreen';
 
 const mockAuth = {
@@ -21,14 +24,15 @@ jest.mock('../../../src/core/auth/AuthContext', () => ({
 jest.mock('../../../src/core/repositories', () => ({
   AuthRepository: { getPasskeysExists: () => Promise.resolve({ exists: true }) },
 }));
-jest.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
-}));
 
 const onChangeBackendUrl = jest.fn();
 
 async function renderLogin() {
-  render(<LoginScreen onLoginSuccess={jest.fn()} onChangeBackendUrl={onChangeBackendUrl} />);
+  render(
+    <SafeAreaInsetsContext.Provider value={{ top: 24, bottom: 0, left: 0, right: 0 }}>
+      <LoginScreen onLoginSuccess={jest.fn()} onChangeBackendUrl={onChangeBackendUrl} />
+    </SafeAreaInsetsContext.Provider>
+  );
   await act(async () => {});
 }
 
@@ -47,6 +51,30 @@ describe('LoginScreen', () => {
   afterEach(() => {
     jest.useRealTimers();
     jest.restoreAllMocks();
+  });
+
+  test('keeps clear of the status bar', async () => {
+    await renderLogin();
+    expect(StyleSheet.flatten(screen.root.props.style).paddingTop).toBe(24);
+  });
+
+  test('explains a cancelled passkey request in the app language', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const runtime = globalThis as { navigator?: unknown };
+    const originalNavigator = runtime.navigator;
+    runtime.navigator = { credentials: { get: jest.fn() } };
+    mockAuth.startPasskeyAuth.mockRejectedValueOnce(
+      new PasskeyClientError('PASSKEY_CANCELLED', 'raw message')
+    );
+    try {
+      await renderLogin();
+      await act(async () => {
+        fireEvent.press(screen.getByText('Login with Passkey'));
+      });
+    } finally {
+      runtime.navigator = originalNavigator;
+    }
+    expect(alert).toHaveBeenCalledWith('Passkey sign-in', 'Passkey request was cancelled.');
   });
 
   test('submits from the keyboard', async () => {
@@ -77,13 +105,13 @@ describe('LoginScreen', () => {
     expect(screen.getByText(/this app does not support passkeys/)).toBeTruthy();
     expect(screen.queryByPlaceholderText('Password *')).toBeNull();
     expect(screen.queryByText('ADMIN')).toBeNull();
-    expect(screen.getByText('Change Backend URL')).toBeTruthy();
+    expect(screen.getByText('Change backend URL')).toBeTruthy();
   });
 
   test('confirms before changing the backend URL', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     await renderLogin();
-    fireEvent.press(screen.getByText('Change Backend URL'));
+    fireEvent.press(screen.getByText('Change backend URL'));
     expect(onChangeBackendUrl).not.toHaveBeenCalled();
 
     const buttons = alert.mock.calls[0][2];

@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import type { MainStackParamList } from '../navigation/RootNavigator';
 
 type MainNavigation = NativeStackNavigationProp<MainStackParamList>;
@@ -32,17 +33,21 @@ function openAuthorList(navigation: MainNavigation) {
   navigation.push('Author');
 }
 
-const MENU_ITEMS: { label: string; open: (navigation: MainNavigation) => void }[] = [
-  { label: 'Downloads', open: navigation => navigation.navigate('Downloads') },
-  { label: 'Subscriptions', open: navigation => navigation.navigate('Subscriptions') },
-  { label: 'Settings', open: navigation => navigation.navigate('Settings') },
-  { label: 'Collections', open: navigation => navigation.navigate('Collections') },
-  { label: 'Authors', open: openAuthorList },
-  { label: 'Instruction', open: navigation => navigation.navigate('Instruction') },
-];
+const MENU_ITEMS = [
+  { labelKey: 'downloads', open: navigation => navigation.navigate('Downloads') },
+  { labelKey: 'subscriptions', open: navigation => navigation.navigate('Subscriptions') },
+  { labelKey: 'settings', open: navigation => navigation.navigate('Settings') },
+  { labelKey: 'collections', open: navigation => navigation.navigate('Collections') },
+  { labelKey: 'authors', open: openAuthorList },
+  { labelKey: 'instruction', open: navigation => navigation.navigate('Instruction') },
+] as const satisfies readonly {
+  labelKey: string;
+  open: (navigation: MainNavigation) => void;
+}[];
 
 export function MobileMenu({ visible, onClose }: MobileMenuProps) {
   const navigation = useNavigation<MainNavigation>();
+  const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
   const menuWidth = isTablet ? Math.min(Math.max(width * 0.38, 320), 420) : undefined;
@@ -71,18 +76,18 @@ export function MobileMenu({ visible, onClose }: MobileMenuProps) {
           ]}
         >
           <View style={styles.header}>
-            <Text style={styles.title}>Menu</Text>
+            <Text style={styles.title}>{t('menu')}</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeButton}>
               <Text style={styles.closeText}>✕</Text>
             </TouchableOpacity>
           </View>
           {MENU_ITEMS.map(item => (
             <TouchableOpacity
-              key={item.label}
+              key={item.labelKey}
               style={styles.item}
               onPress={() => handlePress(item.open)}
             >
-              <Text style={styles.itemText}>{item.label}</Text>
+              <Text style={styles.itemText}>{t(item.labelKey)}</Text>
             </TouchableOpacity>
           ))}
         </View>

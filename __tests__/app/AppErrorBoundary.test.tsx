@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
+import { i18n } from '../../src/app/i18n';
 import { AppErrorBoundary } from '../../src/app/components/AppErrorBoundary';
 
 function Boom({ shouldThrow }: { shouldThrow: boolean }): React.ReactElement {
@@ -31,6 +32,17 @@ describe('AppErrorBoundary', () => {
     expect(getByText('Something went wrong.')).toBeTruthy();
     expect(getByText(/boom/)).toBeTruthy();
     expect(getByText('Retry')).toBeTruthy();
+  });
+
+  test('the fallback UI uses the language current when it is shown', async () => {
+    await i18n.changeLanguage('es');
+    const { getByText } = render(
+      <AppErrorBoundary>
+        <Boom shouldThrow={true} />
+      </AppErrorBoundary>
+    );
+    expect(getByText('Reintentar')).toBeTruthy();
+    await i18n.changeLanguage('en');
   });
 
   test('Retry button clears the error and re-renders children', () => {

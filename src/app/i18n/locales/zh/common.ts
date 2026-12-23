@@ -2,7 +2,6 @@ import type { Translation } from '../../types';
 import type en from '../en/common';
 
 const common: Translation<typeof en> = {
-  appName: 'MyTube',
   home: '视频',
   downloads: '下载',
   subscriptions: '订阅',
@@ -11,7 +10,8 @@ const common: Translation<typeof en> = {
   video: '视频',
   collection: '收藏夹',
   author: '作者',
-  manage: '管理',
+  authors: '作者',
+  noThumbnail: '无缩略图',
   search: '搜索',
   instruction: '使用说明',
   account: '账户',
@@ -36,7 +36,6 @@ const common: Translation<typeof en> = {
   modalAddToCollection: '加入收藏夹',
   modalPlaybackSpeed: '播放速度',
   modalDeleteVideoTitle: '删除该视频?',
-  modalDeleteCollectionTitle: '删除该收藏夹?',
   modalTagsTitle: '编辑标签',
 
   actionSave: '保存',

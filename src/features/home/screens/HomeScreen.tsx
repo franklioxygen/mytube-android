@@ -17,6 +17,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import {
@@ -51,16 +52,16 @@ export type SortOption =
   | 'create_date_oldest'
   | 'random';
 
-const SORT_OPTIONS: { value: SortOption; label: string; icon: string }[] = [
-  { value: 'date_added_newest',  label: 'Date Added (Newest)',        icon: 'access-time' },
-  { value: 'date_added_oldest',  label: 'Date Added (Oldest)',        icon: 'access-time' },
-  { value: 'views_high_to_low',  label: 'Views (High to Low)',        icon: 'visibility' },
-  { value: 'views_low_to_high',  label: 'Views (Low to High)',        icon: 'visibility' },
-  { value: 'name_az',            label: 'Name (A-Z)',                 icon: 'sort-by-alpha' },
-  { value: 'create_date_newest', label: 'Video Create Date (Newest)', icon: 'access-time' },
-  { value: 'create_date_oldest', label: 'Video Create Date (Oldest)', icon: 'access-time' },
-  { value: 'random',             label: 'Random Shuffle',             icon: 'shuffle' },
-];
+const SORT_OPTIONS = [
+  { value: 'date_added_newest', labelKey: 'home:sortDateAddedNewest', icon: 'access-time' },
+  { value: 'date_added_oldest', labelKey: 'home:sortDateAddedOldest', icon: 'access-time' },
+  { value: 'views_high_to_low', labelKey: 'home:sortViewsHighToLow', icon: 'visibility' },
+  { value: 'views_low_to_high', labelKey: 'home:sortViewsLowToHigh', icon: 'visibility' },
+  { value: 'name_az', labelKey: 'home:sortNameAz', icon: 'sort-by-alpha' },
+  { value: 'create_date_newest', labelKey: 'home:sortCreateDateNewest', icon: 'access-time' },
+  { value: 'create_date_oldest', labelKey: 'home:sortCreateDateOldest', icon: 'access-time' },
+  { value: 'random', labelKey: 'home:sortRandom', icon: 'shuffle' },
+] as const satisfies readonly { value: SortOption; labelKey: string; icon: string }[];
 
 interface HomeScreenProps {
   onVideoPress: (videoId: string) => void;
@@ -76,37 +77,42 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const WEEK_MS = 7 * DAY_MS;
 
-function formatDownloadTime(video: Video, now = Date.now()): string | null {
+function formatDownloadTime(t: TFunction, video: Video, now = Date.now()): string | null {
   const downloadedAt = toMs(video.addedAt ?? video.createdAt);
   if (downloadedAt <= 0) return null;
 
   const elapsed = Math.max(0, now - downloadedAt);
 
-  if (elapsed < HOUR_MS) return 'Just now';
+  if (elapsed < HOUR_MS) return t('home:justNow');
 
   if (elapsed < 5 * HOUR_MS) {
     const hours = Math.max(1, Math.floor(elapsed / HOUR_MS));
-    return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+    return t('home:hoursAgo', { count: hours });
   }
 
-  if (elapsed < DAY_MS) return 'Today';
-  if (elapsed < WEEK_MS) return 'This week';
+  if (elapsed < DAY_MS) return t('home:today');
+  if (elapsed < WEEK_MS) return t('home:thisWeek');
 
   if (elapsed <= 4 * WEEK_MS) {
     const weeks = Math.max(1, Math.floor(elapsed / WEEK_MS));
-    return `${weeks} week${weeks === 1 ? '' : 's'} ago`;
+    return t('home:weeksAgo', { count: weeks });
   }
 
   return new Date(downloadedAt).toLocaleDateString();
 }
 
-function formatVideoCardMeta(video: Video): string | null {
+function formatVideoCardMeta(t: TFunction, video: Video): string | null {
   const parts: string[] = [];
-  const downloadTime = formatDownloadTime(video);
+  const downloadTime = formatDownloadTime(t, video);
 
   if (downloadTime != null) parts.push(downloadTime);
   if (typeof video.viewCount === 'number' && Number.isFinite(video.viewCount)) {
-    parts.push(`${video.viewCount.toLocaleString()} views`);
+    parts.push(
+      t('home:views', {
+        count: video.viewCount,
+        formattedCount: video.viewCount.toLocaleString(),
+      })
+    );
   }
 
   return parts.length > 0 ? parts.join(' ') : null;
@@ -145,13 +151,14 @@ function LoadError({
   fallback: string;
   onRetry: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <View style={styles.centered}>
       <Text style={styles.errorText}>
         {(error as { message?: string }).message ?? fallback}
       </Text>
       <TouchableOpacity style={styles.retryButton} onPress={onRetry} accessibilityRole="button">
-        <Text style={styles.retryButtonText}>Retry</Text>
+        <Text style={styles.retryButtonText}>{t('actionRetry')}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -170,6 +177,7 @@ function SortDropdown({
   sortOption: SortOption;
   onSelect: (s: SortOption) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <TouchableOpacity
@@ -177,7 +185,7 @@ function SortDropdown({
         onPress={onClose}
         activeOpacity={1}
         accessibilityRole="button"
-        accessibilityLabel="Close sort menu"
+        accessibilityLabel={t('home:closeSortMenu')}
       >
         <TouchableOpacity style={dropStyles.panel} activeOpacity={1} accessible={false}>
           {SORT_OPTIONS.map(opt => {
@@ -198,7 +206,7 @@ function SortDropdown({
                   style={dropStyles.icon}
                 />
                 <Text style={[dropStyles.label, active && dropStyles.labelActive]}>
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </Text>
                 {active && <MaterialIcons name="check" size={16} color="#0a7ea4" />}
               </TouchableOpacity>
@@ -262,6 +270,7 @@ const dropStyles = StyleSheet.create({
 // ─── Collections tab content ──────────────────────────────────────────────────
 
 function CollectionsTab() {
+  const { t } = useTranslation();
   const getVideoCount = useCollectionVideoCount();
   const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const {
@@ -286,12 +295,12 @@ function CollectionsTab() {
         <Text style={colStyles.folderIcon}>📁</Text>
         <View style={colStyles.cardInfo}>
           <Text style={colStyles.cardName} numberOfLines={1}>{item.name ?? item.title}</Text>
-          <Text style={colStyles.cardMeta}>{getVideoCount(item)} videos</Text>
+          <Text style={colStyles.cardMeta}>{t('home:videoCount', { count: getVideoCount(item) })}</Text>
         </View>
         <Text style={colStyles.chevron}>›</Text>
       </TouchableOpacity>
     ),
-    [navigation, getVideoCount]
+    [navigation, getVideoCount, t]
   );
 
   if (isLoading && collections.length === 0) {
@@ -300,7 +309,11 @@ function CollectionsTab() {
 
   if (error != null && collections.length === 0) {
     return (
-      <LoadError error={error} fallback="Failed to load collections" onRetry={() => refetch()} />
+      <LoadError
+        error={error}
+        fallback={t('home:loadCollectionsFailed')}
+        onRetry={() => refetch()}
+      />
     );
   }
 
@@ -312,7 +325,7 @@ function CollectionsTab() {
       contentContainerStyle={colStyles.list}
       refreshing={isRefetching}
       onRefresh={() => refetch()}
-      ListEmptyComponent={<Text style={styles.emptyText}>No collections yet.</Text>}
+      ListEmptyComponent={<Text style={styles.emptyText}>{t('emptyCollections')}</Text>}
     />
   );
 }
@@ -346,6 +359,7 @@ function HistoryTab({
   sortOption: SortOption;
   randomRank: RandomRank;
 }) {
+  const { t } = useTranslation();
   const { width, height } = useWindowDimensions();
   const numColumns = getVideoCardColumns(width, height);
   const isGrid = numColumns > 1;
@@ -386,7 +400,7 @@ function HistoryTab({
                 <Image source={{ uri: thumb }} style={styles.thumb} />
               ) : (
                 <View style={[styles.thumb, styles.thumbPlaceholder]}>
-                  <Text style={styles.thumbPlaceholderText}>No thumb</Text>
+                  <Text style={styles.thumbPlaceholderText}>{t('noThumbnail')}</Text>
                 </View>
               )}
               {item.duration != null && (
@@ -410,7 +424,7 @@ function HistoryTab({
         </View>
       );
     },
-    [onVideoPress, isGrid, cardWidth]
+    [onVideoPress, isGrid, cardWidth, t]
   );
 
   if (isLoading && history.length === 0) {
@@ -418,7 +432,13 @@ function HistoryTab({
   }
 
   if (error != null && videos.length === 0) {
-    return <LoadError error={error} fallback="Failed to load history" onRetry={() => refetch()} />;
+    return (
+      <LoadError
+        error={error}
+        fallback={t('home:loadHistoryFailed')}
+        onRetry={() => refetch()}
+      />
+    );
   }
 
   return (
@@ -432,7 +452,7 @@ function HistoryTab({
       columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}
       refreshing={isRefetching}
       onRefresh={() => refetch()}
-      ListEmptyComponent={<Text style={styles.emptyText}>No watch history yet.</Text>}
+      ListEmptyComponent={<Text style={styles.emptyText}>{t('emptyHistory')}</Text>}
     />
   );
 }
@@ -495,7 +515,7 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
   const renderItem = useCallback(
     ({ item }: { item: Video }) => {
       const thumb = getThumbnailUrl(item);
-      const metaText = formatVideoCardMeta(item);
+      const metaText = formatVideoCardMeta(t, item);
       return (
         <View style={[styles.cardWrap, isGrid && { width: cardWidth }]}>
           <TouchableOpacity
@@ -508,7 +528,7 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
                 <Image source={{ uri: thumb }} style={styles.thumb} />
               ) : (
                 <View style={[styles.thumb, styles.thumbPlaceholder]}>
-                  <Text style={styles.thumbPlaceholderText}>No thumb</Text>
+                  <Text style={styles.thumbPlaceholderText}>{t('noThumbnail')}</Text>
                 </View>
               )}
               {item.duration != null && (
@@ -536,7 +556,7 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
         </View>
       );
     },
-    [onVideoPress, isGrid, cardWidth]
+    [onVideoPress, isGrid, cardWidth, t]
   );
 
   const keyExtractor = useCallback((item: Video) => item.id, []);
@@ -550,7 +570,7 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
           onPress={toggle}
           hitSlop={SIDEBAR_TOGGLE_HIT_SLOP}
           accessibilityRole="button"
-          accessibilityLabel="Toggle sidebar"
+          accessibilityLabel={t('home:toggleSidebar')}
           accessibilityState={{ expanded: isOpen }}
         >
           <View style={styles.sidebarIcon}>
@@ -611,7 +631,7 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
           disabled={!canSort}
           hitSlop={SORT_HIT_SLOP}
           accessibilityRole="button"
-          accessibilityLabel="Sort"
+          accessibilityLabel={t('home:sort')}
           accessibilityState={{ disabled: !canSort }}
         >
           <MaterialIcons
@@ -626,16 +646,18 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
       {activeTab === 'videos' && filter != null && (
         <View style={styles.filterBanner}>
           <Text style={styles.filterBannerText}>
-            {filter.type === 'tag' ? `Tag: ${filter.value}` : `Author: ${filter.value}`}
+            {filter.type === 'tag'
+              ? t('home:filterTag', { name: filter.value })
+              : t('home:filterAuthor', { name: filter.value })}
           </Text>
           <TouchableOpacity
             onPress={() => setFilter(null)}
             style={styles.filterClear}
             hitSlop={FILTER_CLEAR_HIT_SLOP}
             accessibilityRole="button"
-            accessibilityLabel="Clear filter"
+            accessibilityLabel={t('home:clearFilter')}
           >
-            <Text style={styles.filterClearText}>✕ Clear</Text>
+            <Text style={styles.filterClearText}>✕ {t('clear')}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -648,10 +670,14 @@ export function HomeScreen({ onVideoPress }: HomeScreenProps) {
       ) : loading && displayVideos.length === 0 ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" />
-          <Text style={styles.loadingText}>Loading videos…</Text>
+          <Text style={styles.loadingText}>{t('home:loadingVideos')}</Text>
         </View>
       ) : error != null && videos.length === 0 ? (
-        <LoadError error={error} fallback="Failed to load videos" onRetry={() => refetch()} />
+        <LoadError
+          error={error}
+          fallback={t('home:loadVideosFailed')}
+          onRetry={() => refetch()}
+        />
       ) : (
         <FlatList
           key={`home-videos-${numColumns}`}

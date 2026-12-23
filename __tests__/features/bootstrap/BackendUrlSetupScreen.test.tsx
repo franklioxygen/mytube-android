@@ -1,6 +1,8 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import '../../../src/app/i18n';
 import { BackendUrlSetupScreen } from '../../../src/features/bootstrap/screens/BackendUrlSetupScreen';
 
 const globals = globalThis as { __DEV__?: boolean };
@@ -42,9 +44,18 @@ describe('BackendUrlSetupScreen in release builds', () => {
   }
 
   function enterUrl(url: string) {
-    render(<BackendUrlSetupScreen suggestedUrl="" onSave={onSave} />);
+    render(
+      <SafeAreaInsetsContext.Provider value={{ top: 24, bottom: 0, left: 0, right: 0 }}>
+        <BackendUrlSetupScreen suggestedUrl="" onSave={onSave} />
+      </SafeAreaInsetsContext.Provider>
+    );
     changeUrl(url);
   }
+
+  test('keeps clear of the status bar', () => {
+    enterUrl('');
+    expect(StyleSheet.flatten(screen.root.props.style).paddingTop).toBe(24);
+  });
 
   test('tests a LAN HTTP URL and warns before saving it', async () => {
     enterUrl('http://192.168.0.20:5551');

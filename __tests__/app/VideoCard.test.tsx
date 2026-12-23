@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import '../../src/app/i18n';
 import { VideoCard } from '../../src/app/components/VideoCard';
 
 jest.mock('../../src/core/utils/mediaUrl', () => ({ getThumbnailUrl: () => null }));
@@ -32,4 +33,9 @@ test('can leave the author out, and pressing the action does not open the video'
   fireEvent.press(screen.getByText('Remove'));
   expect(onAction).toHaveBeenCalledTimes(1);
   expect(onPress).not.toHaveBeenCalled();
+});
+
+test('formats a duration that arrives as plain seconds', () => {
+  render(<VideoCard video={{ ...video, duration: '754' }} onPress={jest.fn()} />);
+  expect(screen.getByText('12:34')).toBeTruthy();
 });

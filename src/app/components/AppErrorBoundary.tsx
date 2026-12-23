@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { i18n } from '../i18n';
 
 interface AppErrorBoundaryState {
   error: Error | null;
@@ -34,15 +35,15 @@ export class AppErrorBoundary extends React.Component<
 
     return (
       <View style={styles.container}>
-        <Text style={styles.title}>Something went wrong.</Text>
+        <Text style={styles.title}>{i18n.t('shell:errorTitle')}</Text>
         <Text style={styles.message}>{error.message ?? String(error)}</Text>
         <TouchableOpacity
           style={styles.button}
           onPress={this.handleReset}
           accessibilityRole="button"
-          accessibilityLabel="Retry"
+          accessibilityLabel={i18n.t('actionRetry')}
         >
-          <Text style={styles.buttonText}>Retry</Text>
+          <Text style={styles.buttonText}>{i18n.t('actionRetry')}</Text>
         </TouchableOpacity>
       </View>
     );

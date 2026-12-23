@@ -5,9 +5,11 @@
 import React from 'react';
 import { Text, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { SettingsRepository, settingsQueryKeys } from '../../../core/repositories';
 
 export function InstructionScreen() {
+  const { t } = useTranslation();
   const { data: version, isLoading: versionLoading } = useQuery({
     queryKey: settingsQueryKeys.systemVersion,
     queryFn: () => SettingsRepository.getSystemVersion(),
@@ -20,32 +22,19 @@ export function InstructionScreen() {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <Text style={styles.title}>Help</Text>
-      <Text style={styles.paragraph}>
-        MyTube Android lets you browse and play your video library. Use the search bar at the top to
-        find videos by title, author, description, or tags.
-      </Text>
-      <Text style={styles.subtitle}>Home</Text>
-      <Text style={styles.paragraph}>
-        Use the tabs at the top of the home screen to switch between:{'\n'}
-        • All videos – your whole library.{'\n'}
-        • Collections – your saved collections.{'\n'}
-        • History – videos you have watched.
-      </Text>
-      <Text style={styles.subtitle}>Menu</Text>
-      <Text style={styles.paragraph}>
-        Open the menu from the top bar to go to Downloads, Subscriptions, Settings, Collections,
-        Authors, and this Instruction screen. Settings is also where you log out.
-      </Text>
-      <Text style={styles.subtitle}>Version</Text>
-      <Text style={styles.paragraph}>
-        Version info is available in Settings.
-      </Text>
+      <Text style={styles.title}>{t('instruction:title')}</Text>
+      <Text style={styles.paragraph}>{t('instruction:intro')}</Text>
+      <Text style={styles.subtitle}>{t('instruction:homeHeading')}</Text>
+      <Text style={styles.paragraph}>{t('instruction:homeBody')}</Text>
+      <Text style={styles.subtitle}>{t('menu')}</Text>
+      <Text style={styles.paragraph}>{t('instruction:menuBody')}</Text>
+      <Text style={styles.subtitle}>{t('instruction:versionHeading')}</Text>
+      <Text style={styles.paragraph}>{t('instruction:versionBody')}</Text>
       {versionLoading ? (
         <ActivityIndicator size="small" color="#888" style={styles.versionLoader} />
       ) : version != null ? (
         <Text style={styles.versionText}>
-          Server: {version.currentVersion ?? '—'}
+          {t('instruction:serverVersion', { version: version.currentVersion ?? '—' })}
         </Text>
       ) : null}
     </ScrollView>

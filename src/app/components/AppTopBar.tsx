@@ -73,7 +73,7 @@ export function AppTopBar() {
           </Text>
           {websiteName !== 'MyTube' && (
             <Text style={styles.subtitle} numberOfLines={1}>
-              Powered by MyTube
+              {t('shell:poweredBy')}
             </Text>
           )}
         </View>

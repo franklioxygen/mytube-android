@@ -1,7 +1,7 @@
 /**
- * i18n setup. Importing this module initialises i18next in the device language, so
- * screens shown before login are translated; LanguageProvider then applies the
- * server's language setting.
+ * i18n setup. Importing this module initialises i18next in the language last applied
+ * from the server, or else the device language, so screens shown before login are
+ * translated; LanguageProvider then applies the server's language setting.
  *
  * Conventions:
  * - A feature's strings live in `locales/<lang>/<feature>.ts`, one flat module per
@@ -18,6 +18,7 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { getDeviceLanguage } from './deviceLocale';
+import { getCachedLanguage } from './languageCache';
 import { en } from './locales/en';
 import { es } from './locales/es';
 import { zh } from './locales/zh';
@@ -53,7 +54,7 @@ export const resources: Record<SupportedLocaleCode, LocaleResources> = { en, es,
 if (!i18n.isInitialized) {
   i18n.use(initReactI18next).init({
     resources,
-    lng: normalizeLocaleCode(getDeviceLanguage()),
+    lng: normalizeLocaleCode(getCachedLanguage(), normalizeLocaleCode(getDeviceLanguage())),
     fallbackLng: DEFAULT_LOCALE_CODE,
     ns: Object.keys(en),
     defaultNS: 'common',

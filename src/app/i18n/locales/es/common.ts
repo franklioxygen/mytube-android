@@ -2,7 +2,6 @@ import type { Translation } from '../../types';
 import type en from '../en/common';
 
 const common: Translation<typeof en> = {
-  appName: 'MyTube',
   home: 'Vídeos',
   downloads: 'Descargas',
   subscriptions: 'Suscripciones',
@@ -11,7 +10,8 @@ const common: Translation<typeof en> = {
   video: 'Vídeo',
   collection: 'Colección',
   author: 'Autor',
-  manage: 'Gestionar',
+  authors: 'Autores',
+  noThumbnail: 'Sin miniatura',
   search: 'Buscar',
   instruction: 'Instrucción',
   account: 'Cuenta',
@@ -36,7 +36,6 @@ const common: Translation<typeof en> = {
   modalAddToCollection: 'Añadir a colección',
   modalPlaybackSpeed: 'Velocidad de reproducción',
   modalDeleteVideoTitle: '¿Eliminar vídeo?',
-  modalDeleteCollectionTitle: '¿Eliminar colección?',
   modalTagsTitle: 'Editar etiquetas',
 
   actionSave: 'Guardar',

@@ -1,5 +1,4 @@
 const common = {
-  appName: 'MyTube',
   home: 'Videos',
   downloads: 'Downloads',
   subscriptions: 'Subscriptions',
@@ -8,7 +7,8 @@ const common = {
   video: 'Video',
   collection: 'Collection',
   author: 'Author',
-  manage: 'Manage',
+  authors: 'Authors',
+  noThumbnail: 'No thumb',
   search: 'Search',
   instruction: 'Instruction',
   account: 'Account',
@@ -33,7 +33,6 @@ const common = {
   modalAddToCollection: 'Add to collection',
   modalPlaybackSpeed: 'Playback speed',
   modalDeleteVideoTitle: 'Delete video?',
-  modalDeleteCollectionTitle: 'Delete collection?',
   modalTagsTitle: 'Edit tags',
 
   actionSave: 'Save',

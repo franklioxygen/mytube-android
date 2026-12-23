@@ -12,6 +12,7 @@ import {
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   CollectionRepository,
   collectionQueryKeys,
@@ -64,11 +65,12 @@ function SectionPlaceholder({
   onRetry: () => void;
   emptyText: string;
 }) {
-  if (loading) return <Text style={styles.emptyText}>Loading…</Text>;
+  const { t } = useTranslation();
+  if (loading) return <Text style={styles.emptyText}>{t('loading')}</Text>;
   if (!failed) return <Text style={styles.emptyText}>{emptyText}</Text>;
   return (
     <TouchableOpacity onPress={onRetry} activeOpacity={0.7} accessibilityRole="button">
-      <Text style={styles.emptyText}>Failed to load. Tap to retry.</Text>
+      <Text style={styles.emptyText}>{t('home:sidebarLoadFailed')}</Text>
     </TouchableOpacity>
   );
 }
@@ -76,6 +78,7 @@ function SectionPlaceholder({
 // ─── Collections section ──────────────────────────────────────────────────────
 
 function CollectionsSection({ onNavigate }: { onNavigate: () => void }) {
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState(true);
   const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const getVideoCount = useCollectionVideoCount();
@@ -101,7 +104,7 @@ function CollectionsSection({ onNavigate }: { onNavigate: () => void }) {
   return (
     <View>
       <SectionHeader
-        title="Collections"
+        title={t('collections')}
         expanded={expanded}
         onToggle={() => setExpanded(v => !v)}
       />
@@ -112,7 +115,7 @@ function CollectionsSection({ onNavigate }: { onNavigate: () => void }) {
               loading={isPending}
               failed={isLoadingError}
               onRetry={() => refetch()}
-              emptyText="No collections"
+              emptyText={t('home:sidebarNoCollections')}
             />
           ) : (
             collections.map(col => (
@@ -141,13 +144,14 @@ function CollectionsSection({ onNavigate }: { onNavigate: () => void }) {
 // ─── Tags section ─────────────────────────────────────────────────────────────
 
 function TagsSection({ onSelectFilter }: { onSelectFilter: (tag: string | null) => void }) {
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState(true);
   const { filter } = useSidebar();
   const { data: videos = [], isPending, isLoadingError, refetch } = useVisibleVideos();
 
   const tags = useMemo(() => {
     const set = new Set<string>();
-    videos.forEach(v => v.tags?.forEach(t => set.add(t)));
+    videos.forEach(v => v.tags?.forEach(tag => set.add(tag)));
     return Array.from(set).sort();
   }, [videos]);
 
@@ -156,7 +160,7 @@ function TagsSection({ onSelectFilter }: { onSelectFilter: (tag: string | null) 
   return (
     <View>
       <SectionHeader
-        title="Tags"
+        title={t('home:sidebarTags')}
         expanded={expanded}
         onToggle={() => setExpanded(v => !v)}
       />
@@ -167,7 +171,7 @@ function TagsSection({ onSelectFilter }: { onSelectFilter: (tag: string | null) 
               loading={isPending}
               failed={isLoadingError}
               onRetry={() => refetch()}
-              emptyText="No tags"
+              emptyText={t('home:sidebarNoTags')}
             />
           ) : (
             <View style={styles.tagsWrap}>
@@ -200,6 +204,7 @@ function TagsSection({ onSelectFilter }: { onSelectFilter: (tag: string | null) 
 // ─── Authors section ──────────────────────────────────────────────────────────
 
 function AuthorsSection({ onSelectFilter }: { onSelectFilter: (author: string | null) => void }) {
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState(true);
   const { filter } = useSidebar();
   const { data: videos = [], isPending, isLoadingError, refetch } = useVisibleVideos();
@@ -232,7 +237,7 @@ function AuthorsSection({ onSelectFilter }: { onSelectFilter: (author: string | 
   return (
     <View>
       <SectionHeader
-        title="Authors"
+        title={t('authors')}
         expanded={expanded}
         onToggle={() => setExpanded(v => !v)}
       />
@@ -243,7 +248,7 @@ function AuthorsSection({ onSelectFilter }: { onSelectFilter: (author: string | 
               loading={isPending}
               failed={isLoadingError}
               onRetry={() => refetch()}
-              emptyText="No authors"
+              emptyText={t('home:sidebarNoAuthors')}
             />
           ) : (
             authors.map(({ name, avatarUri }) => {
@@ -281,6 +286,7 @@ function AuthorsSection({ onSelectFilter }: { onSelectFilter: (author: string | 
 // ─── Main sidebar ─────────────────────────────────────────────────────────────
 
 export function HomeSidebar({ showFilters }: { showFilters: boolean }) {
+  const { t } = useTranslation();
   const { isOpen, close, setFilter } = useSidebar();
   const slideAnim = useRef(new Animated.Value(-SIDEBAR_WIDTH)).current;
   const backdropAnim = useRef(new Animated.Value(0)).current;
@@ -362,7 +368,7 @@ export function HomeSidebar({ showFilters }: { showFilters: boolean }) {
           onPress={close}
           activeOpacity={1}
           accessibilityRole="button"
-          accessibilityLabel="Close sidebar"
+          accessibilityLabel={t('home:closeSidebar')}
         />
       </Animated.View>
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import '../../src/app/i18n';
 import { MobileMenu } from '../../src/app/components/MobileMenu';
 
 let mockRoute: { name: string; params?: object };

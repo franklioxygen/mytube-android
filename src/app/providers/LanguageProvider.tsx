@@ -1,6 +1,7 @@
 /**
- * Applies the server's language setting to i18n. Until settings load (or when the
- * server has no supported language) the device language chosen in ../i18n stays.
+ * Applies the server's language setting to i18n and caches it for the next start.
+ * Until settings load (or when the server has no supported language) the cached or
+ * device language chosen in ../i18n stays.
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
@@ -13,6 +14,7 @@ import {
   isSupportedLocaleCode,
   normalizeLocaleCode,
 } from '../i18n';
+import { cacheLanguage } from '../i18n/languageCache';
 
 // Screens import the locale helpers from here.
 export {
@@ -42,6 +44,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const setLanguage = useCallback((lang: string) => {
     const nextLanguage = normalizeLocaleCode(lang, normalizeLocaleCode(i18n.language));
     i18n.changeLanguage(nextLanguage);
+    cacheLanguage(nextLanguage);
     setLanguageState(nextLanguage);
   }, []);
 
@@ -58,6 +61,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const serverLanguage = settingsQuery.data?.language;
     if (!isSupportedLocaleCode(serverLanguage)) return;
+    // Also when it is already showing: the device language may differ next time.
+    cacheLanguage(serverLanguage);
     if (serverLanguage === language) return;
     setLanguage(serverLanguage);
   }, [settingsQuery.data?.language, language, setLanguage]);
